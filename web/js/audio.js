@@ -61,11 +61,13 @@ function sndHit(mat, kind, v) {
   else { noise(AUDIO.sfx, t, 0.035, vol, 1500 / Math.sqrt(big), 1.4); tone(AUDIO.sfx, 'triangle', n, n * 0.98, t, 0.09, vol * 0.7); if (P.e < 0.2) tone(AUDIO.sfx, 'sine', 110, 60, t, 0.1, vol); }
 }
 function sndClover(n) { if (!audioOK() || !allow('clover', 0.04)) return; const t = AUDIO.ctx.currentTime, f = note(10 + (n % 10)); tone(AUDIO.sfx, 'sine', f, f, t, 0.6, 0.2); tone(AUDIO.sfx, 'sine', f * 2.01, f * 2.01, t, 0.35, 0.08); tone(AUDIO.sfx, 'sine', f * 3, f * 3, t, 0.15, 0.04); }
-function sndCoin(right, gold, wrong) {
+// a basket pays. The further down the hill it is, the higher it rings, so a batch going all the way plays a rising run.
+function sndCoin(right, gold, wrong, depth) {
   if (!audioOK() || !allow('coin', 0.04)) return; const t = AUDIO.ctx.currentTime;
   noise(AUDIO.sfx, t, 0.05, 0.12, 500, 0.7, 'lowpass');
   if (wrong) { tone(AUDIO.sfx, 'triangle', 240, 190, t + 0.02, 0.16, 0.12); return; }
-  const base = right ? 12 : 10; tone(AUDIO.sfx, 'triangle', note(base), note(base), t + 0.02, 0.12, 0.14); if (right) tone(AUDIO.sfx, 'triangle', note(base + 2), note(base + 2), t + 0.09, 0.18, 0.14);
+  const base = 7 + ((depth | 0) % 10); tone(AUDIO.sfx, 'triangle', note(base), note(base), t + 0.02, 0.14, 0.14); tone(AUDIO.sfx, 'sine', note(base) * 2, note(base) * 2, t + 0.02, 0.1, 0.05);
+  if (right) { tone(AUDIO.sfx, 'triangle', note(base + 2), note(base + 2), t + 0.09, 0.16, 0.14); tone(AUDIO.sfx, 'triangle', note(base + 4), note(base + 4), t + 0.16, 0.22, 0.14); }
   if (gold) for (let i = 0; i < 4; i++) tone(AUDIO.sfx, 'sine', note(15 + i * 2), note(15 + i * 2), t + 0.12 + i * 0.06, 0.25, 0.1);
 }
 function sndArp(notes, gap, vol, type) { if (!audioOK()) return; const t = AUDIO.ctx.currentTime; notes.forEach((n, i) => { tone(AUDIO.sfx, type || 'triangle', note(n), note(n), t + i * gap, 0.4, vol || 0.16); tone(AUDIO.sfx, 'sine', note(n) * 2, note(n) * 2, t + i * gap, 0.2, (vol || 0.16) * 0.4); }); }
@@ -77,6 +79,14 @@ function sndTick(up) { if (!audioOK() || !allow('tick', 0.03)) return; const t =
 function sndDrop() { if (!audioOK() || !allow('drop', 0.05)) return; const t = AUDIO.ctx.currentTime; noise(AUDIO.sfx, t, 0.09, 0.05, 2600, 0.7); tone(AUDIO.sfx, 'sine', 420, 300, t, 0.07, 0.05); }
 function sndSplash(v) { if (!audioOK() || !allow('splash', 0.08)) return; const t = AUDIO.ctx.currentTime, vol = Math.min(0.3, 0.06 + v * 0.06); noise(AUDIO.sfx, t, 0.28, vol, 900, 0.6, 'lowpass'); noise(AUDIO.sfx, t + 0.03, 0.2, vol * 0.6, 3000, 0.8); tone(AUDIO.sfx, 'sine', 260, 90, t, 0.16, vol * 0.7); }
 function sndPoof() { if (!audioOK() || !allow('poof', 0.1)) return; const t = AUDIO.ctx.currentTime; noise(AUDIO.sfx, t, 0.14, 0.08, 1200, 0.5); tone(AUDIO.sfx, 'sine', 500, 250, t, 0.12, 0.07); }
+
+function sndGo() { if (!audioOK()) return; const t = AUDIO.ctx.currentTime; tone(AUDIO.sfx, 'triangle', note(5), note(5), t, 0.1, 0.16); tone(AUDIO.sfx, 'triangle', note(9), note(9), t + 0.08, 0.2, 0.16); noise(AUDIO.sfx, t, 0.12, 0.05, 2400, 0.7); }
+function sndFail() { if (!audioOK()) return; const t = AUDIO.ctx.currentTime; tone(AUDIO.sfx, 'triangle', note(7), note(7), t, 0.16, 0.13); tone(AUDIO.sfx, 'triangle', note(5), note(5) * 0.97, t + 0.14, 0.3, 0.13); }
+function sndHoop() { if (!audioOK() || !allow('hoop', 0.1)) return; const t = AUDIO.ctx.currentTime; for (let i = 0; i < 3; i++) { const f = note(14 + i * 3); tone(AUDIO.sfx, 'sine', f, f, t + i * 0.05, 0.5, 0.13); tone(AUDIO.sfx, 'sine', f * 2.76, f * 2.76, t + i * 0.05, 0.25, 0.04); } }
+function sndLucky() { sndArp([10, 14, 17, 19], 0.06, 0.15, 'sine'); }
+function sndSnap() { if (!audioOK()) return; const t = AUDIO.ctx.currentTime; noise(AUDIO.sfx, t, 0.03, 0.14, 1800, 1.5); tone(AUDIO.sfx, 'triangle', note(12), note(12), t + 0.01, 0.12, 0.14); tone(AUDIO.sfx, 'triangle', note(14), note(14), t + 0.07, 0.16, 0.12); }
+function sndNotch() { if (!audioOK() || !allow('notch', 0.025)) return; const t = AUDIO.ctx.currentTime; noise(AUDIO.sfx, t, 0.012, 0.06, 2600, 2.5); tone(AUDIO.sfx, 'sine', 900, 700, t, 0.02, 0.03); }
+function sndShake() { if (!audioOK() || !allow('shake', 0.2)) return; const t = AUDIO.ctx.currentTime; for (let i = 0; i < 3; i++) noise(AUDIO.sfx, t + i * 0.07, 0.09, 0.05, 3800 + i * 500, 0.8, 'highpass'); }
 
 // the tune: a thumb piano wandering over four chords, with a soft bass on the first beat of each bar
 const TUNE = { chords: [[0, 2, 4], [4, 5, 7], [3, 5, 7], [1, 3, 4]], beat: 0.43 };

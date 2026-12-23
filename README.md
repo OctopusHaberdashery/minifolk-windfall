@@ -4,37 +4,46 @@
 
 <img src="pwa/icon-512.png" width="128" alt="Minifolk Windfall icon">
 
-*Shake the tree. Build the hill. Get lucky.* A cosy falling-fruit game for iPhone, set in the same world as Minifolk
+*Build the hill. Send the fruit. Get lucky.* A cosy falling-fruit puzzle for iPhone, set in the same world as Minifolk
 Meadows and Minifolk Market Run.
 
-The Minifolk up the tree shake fruit loose. It falls down an orchard hill of stakes, ramps, water and trapdoors into
-the cooks' baskets at the bottom, and every basket wants one kind. You have a small box of planks, stakes and
-springcaps to put on the hill so that the right fruit ends up in the right basket.
+The hill is built one stretch at a time, and each stretch is a small puzzle the size of the screen. Fruit hangs at
+the top, baskets wait at the bottom, and you have a few planks, stakes and springcaps to get every kind into the
+basket with its picture on it. Place them, press **Go**, watch what happens, move something, press Go again. You never
+touch the fruit in flight.
 
-What sorts the fruit is physics, and it is the real thing: an apple weighs 176 g and floats, a pear sinks and wobbles
-because it is bottom-heavy, a walnut springs off stone where a tomato just sits down, a Lantern Berry weighs 9 g and
-goes wherever the wind does, and a melon is heavy enough to open a sprung trapdoor that an apple rolls straight across.
-Nothing is scripted. The puzzle on each hill is to notice the difference and use it.
+A stretch that works **joins the hill** under the ones above it. From then on the Minifolk at the top keep shaking
+fruit loose, and it runs down everything you have built, stretch after stretch, paying coins at every basket. The
+longer the hill, the more baskets it passes, the deeper they are and the more they pay.
 
-There is no way to lose. Fruit keeps falling, coins keep coming in, and a filled order opens the next hill.
+What sorts the fruit is physics, and it is the real thing: an apple weighs 176 g and floats, a pear sinks, a walnut
+springs off stone where a tomato just sits down, a lantern berry weighs 9 g and goes wherever the wind does, and a
+melon is heavy enough to open a sprung trapdoor that an apple rolls straight across. Nothing is scripted. The same
+layout always does the same thing, so a stretch that worked once works for good.
+
+There is no way to lose and no clock. A layout that fails costs nothing; the dotted line shows where the fruit went.
 
 ## The game
 
-- **Eight hills**, each with its own trick: a hill of stakes, a clover bank, a grading ramp of slats, a stone step,
-  a windy ridge, a trapdoor, a millrace and the Harvest Fair, which has all of them at once.
-- **Eight tools** to place, move and turn with a finger: planks, stakes, springcaps, moss and ice planks, a see-saw,
-  a pinwheel and bellows.
-- **Orders.** Each cook's basket pays three times over for the kind it wants. Fill the order to open the next hill;
-  after that the orders come back bigger, for more coins.
-- **The Shed.** Coins buy quicker hands, riper fruit, more shakers, a bigger Windfall, spare planks and lucky charms.
-- **Luck.** A number that only ever goes up. Each hill hides one four-leaf clover, worth +1 Luck for good once a fruit
-  touches it, and the Shed sells charms. Luck raises the chance that a fruit comes off the tree golden (worth five
-  times as much and counted twice), and improves the draw in the Lucky Dip basket.
-- **The Windfall Bell.** Fruit that brushes a clover rings it. Twelve rings and the whole tree lets go at once.
-- **It carries on without you.** Close the game and the Minifolk keep picking at half pace, for up to two hours.
-
-Luck only ever touches a roll of the dice: which fruit is golden, what the Lucky Dip pays. It never nudges a fruit in
-flight. Where a fruit lands is decided by where it was dropped and what it hit.
+- **Forty stretches in eight orchards.** Windfall Orchard teaches planks, Plum Lane brings a second fruit that needs
+  its own way down, and after that come springy walnuts, a windy ridge, melons and trapdoors, a millrace where apples
+  float and pears sink, pumpkins and coconuts, and the Harvest Fair with three kinds at once.
+- **Eight tools** on a 1 cm grid, turning in 5° steps: planks, moss and ice planks, stakes, springcaps, a see-saw,
+  a pinwheel and bellows. Drag them out of the toolbox, drag to move, pull the knob to turn, or nudge with the pad.
+- **Fixed machinery does the sorting, you do the routing.** Slatted ramps let small fruit through, trapdoors open
+  under heavy fruit, ponds float one kind and sink another, the wind carries the light ones. Nettle beds mark where
+  nothing can be planted.
+- **Three ribbons a stretch**: built, built with few tools, and its hidden **four-leaf clover** found on a run that
+  works. Every ribbon adds 2% to every coin, and you can go back and rebuild any stretch whenever you like.
+- **Luck** is a number that only ever goes up: +1 for each four-leaf clover and each charm from the Shed. It weights
+  three draws and nothing else: how often fruit comes off the tree golden (five times the coins), how often a batch is
+  sent down the **gilded pipe** at a fork (three times the coins, and a golden hoop), and what a **wish clover**
+  multiplies a fruit by when it brushes past. It never nudges a fruit in flight.
+- **Forks.** Some stretches have two ways in, a plain one and a gilded one, and one layout has to work for both.
+- **The Windfall Bell.** Clover rustles and cooks' sales fill it. When it is full, the next few batches are all golden.
+- **The Shed.** Coins buy quicker hands, riper fruit, better-paying cooks, charms, a bigger Windfall and a lantern.
+- **Hints.** For a few coins Pip shows where one piece goes. Every stretch has a worked answer behind it.
+- **It carries on without you.** Close the game and the hill keeps earning at half pace, for two hours or more.
 
 ## The physics
 
@@ -115,7 +124,8 @@ drawn in code, and the sound is synthesised.
 python3 -m http.server --directory web        # then open http://localhost:8000
 ```
 
-Add `?dev=8` to run eight times faster, `?hill=5` to jump to a hill with everything unlocked, `?play` to skip the title.
+Add `?play` to skip the title and `?dev=8` to run eight times faster. For looking around there are `?solve=12` (starts a
+fresh hill with the first twelve stretches built, in place of the saved one), `?orch=3`, `?coins=5000` and `?build=7`.
 
 The installable web app is the same game bundled into one page, with a manifest, icons and a service worker:
 
@@ -129,8 +139,9 @@ bash pwa/publish.sh           # builds, then replaces the gh-pages branch that G
 ```
 web/index.html      the page, its styles and the bars
 web/js/phys.js      the physics engine
-web/js/data.js      fruit, materials, tools, the eight hills, the Shed, the rules
-web/js/sim.js       the game: hills, fruit, tools, luck, coins, saving (runs headless)
+web/js/data.js      fruit, materials, tools, the Shed, the rules
+web/js/levels.js    the eight orchards and their forty stretches
+web/js/sim.js       the game: runs, the bench, the hill, luck, coins, saving (runs headless)
 web/js/art.js       every picture, drawn in code
 web/js/render.js    the hill on the canvas
 web/js/audio.js     sound and the tune
@@ -140,10 +151,18 @@ web/js/main.js      boot and the frame loop
 
 ```
 node dev/phys-test.js                 the physics against textbook answers
-node dev/run-bot.js                   a bot plays all eight hills, buys upgrades and checks saving
-node dev/trial.js 180 all solved      where the fruit ends up on each hill, with the reference tools on it
-node dev/solve.js plum                searches for a tool layout that fills a hill's order
+node dev/check.js                     every stretch: the chain of baskets and pipes, that it does not solve itself,
+                                      that its hint works and is not fiddly, that its four-leaf can be reached
+node dev/run-bot.js                   plays the whole game on paper, to see how long each orchard takes to afford
+node dev/work.js 3-2                  the workbench: finds the fewest-tool answer, a four-leaf spot and wish clovers
+node dev/solve.js 3-2                 searches for layouts that solve a stretch
+node dev/try.js 3-2 "[['plank',0.4,0.6,25]]"     plays one layout and says what happened
 ```
 
-`dev/solutions.js` holds one tool layout per hill that fills its order: the proof that every hill can be done with
-the tools it gives you. They are not the neatest answers.
+A stretch is a few lines in `levels.js`: what drops where, which baskets take what, the fixed pieces, the toolbox,
+and the answer the hint shows. Three rules hold the hill together, and `dev/check.js` enforces them: what leaves a
+stretch by its baskets is what the next one's pipes bring in, pipes never cross, and the last stretch of an orchard
+sells everything to the cooks. An answer only counts if it still works when every piece is nudged a notch and the
+drop point is moved by a hair, so no stretch depends on a lucky decimal place.
+
+Saves from version 0.1 are not carried over: the game is a different one, and it starts a new hill.

@@ -1,39 +1,22 @@
-// A bot that plays the whole game headless: every hill in turn with its reference tools (dev/solutions.js), buying
-// whatever the Shed offers as soon as it can afford it, and checking that a save comes back as it went out.
-//   node dev/run-bot.js [seed]
+// node dev/run-bot.js [seconds per solve=150]   plays the whole game on paper, to tune what things cost.
+// The bot builds a stretch every so often (taking the thrifty ribbon half the time and the four-leaf two times in
+// five), buys the next orchard as soon as it can and spends what is left in the Shed. Income is the game's own
+// estimate (hillRate: batch worth, Windfalls included), held to the pace of the slowest stretch on the hill.
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
-global.window = global;
-const store = {}; global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
-const js = f => fs.readFileSync(path.join(__dirname, '..', 'web', 'js', f), 'utf8');
-vm.runInThisContext(['phys.js', 'data.js', 'sim.js'].map(js).join('\n;\n'), { filename: 'windfall-bundle.js' });
-const SOL = require('./solutions.js');
-
-let bad = 0; const check = (ok, what) => { if (!ok) { bad++; console.log('  FAILED: ' + what); } };
-newGame(+process.argv[2] || 2026);
-let total = 0;
-for (let i = 0; i < HILLS.length; i++) {
-  check(hillOpen(i), HILLS[i].name + ' should be open');
-  enterHill(i); toolsClear();
-  for (const t of SOL[HILLS[i].id] || []) check(!!toolPlace(t[0], t[1], t[2], t[3] || 0), 'placing a ' + t[0] + ' on ' + HILLS[i].name);
-  const t0 = S.time, c0 = S.coins; let done = false, peak = 0, bought = 0, worst = 0;
-  for (let f = 0; f < 15 * 60 * 60 && !done; f++) {
-    simUpdate(1 / 60);
-    for (const e of G.ev) if (e.t === 'done') done = true;
-    G.ev.length = 0;
-    if (G.fruits.length > peak) peak = G.fruits.length;
-    for (const fr of G.fruits) { const b = fr.b, v = Math.hypot(b.vx, b.vy); if (v > worst) worst = v; check(isFinite(b.x) && isFinite(b.y), 'a fruit left the world of numbers'); }
-    if (f % 60 === 0) for (const k of UPG_ORDER) if (canBuy(k) && buy(k)) bought++;
-  }
-  check(done, HILLS[i].name + ': order filled within 15 minutes');
-  total += S.time - t0;
-  console.log((i + 1) + '. ' + HILLS[i].name.padEnd(18) + (done ? 'order filled in ' + String(Math.round(S.time - t0)).padStart(4) + ' s' : 'NOT FILLED') + '   coins +' + String(S.coins - c0).padStart(5) + '   bought ' + bought + '   most fruit at once ' + peak + '   fastest ' + worst.toFixed(1) + ' m/s');
+const g = require('./load');
+const SOLVE = +process.argv[2] || 150;
+g.newGame(1); const S = g.S;
+const secs = {}; for (const d of g.STRETCHES) { const r = g.testLayout(d, d.sol); secs[d.id] = r.steps / 480 / (d.lucky ? 2 : 1) + g.RULES.potWait; d._wn = r.wish.reduce((a, b) => a + b, 0) / (d.lucky ? 2 : 1); }
+const rate = () => { const f = g.frontier(); if (!f) return 0; let slow = 0; for (let i = 0; i < f; i++) slow = Math.max(slow, secs[g.STRETCHES[i].id]); return g.hillRate() * Math.max(g.shakeInterval(), 5) / Math.max(g.shakeInterval(), slow); };
+let t = 0, busy = 30, waitFrom = null, n = 0; const log = [];
+const fmt = s => (s / 60).toFixed(1) + ' min';
+while (g.frontier() < g.STRETCHES.length && t < 40 * 3600) {
+  t++; S.coins += rate();
+  const f = g.frontier(), def = g.STRETCHES[f];
+  if (def.o < S.orch) { busy--; if (busy <= 0) { const st = g.stState(def); st.solved = 1; st.tools = def.sol.map(q => q.slice()); st.wn = def._wn; n++; let c = g.solveReward(def); if (n % 2) { st.thrift = 1; c += Math.round(g.solveReward(def) * 0.5); } if (n % 5 < 2) st.four = 1; S.coins += c; busy = SOLVE; if (g.frontier() < g.STRETCHES.length && g.STRETCHES[g.frontier()].o >= S.orch) waitFrom = t; } }
+  else if (S.coins >= g.ORCHARDS[S.orch].cost) { const o = g.ORCHARDS[S.orch]; log.push(`${fmt(t).padStart(9)}  opened ${o.name.padEnd(18)} cost ${String(o.cost).padStart(9)}  waited ${fmt(t - waitFrom).padStart(9)}  rate ${rate().toFixed(1).padStart(8)}/s  luck ${g.luck()} shed ${g.UPG_ORDER.map(k => S.up[k] || 0).join('/')}`); g.buyOrchard(); busy = SOLVE; }
+  // the Shed: whatever is cheap next to the orchard being saved for
+  const goal = S.orch < g.ORCHARDS.length ? g.ORCHARDS[S.orch].cost : 1e12, saving = def.o >= S.orch;
+  for (const k of g.UPG_ORDER) if (g.canBuy(k) && g.upCost(k) < (saving ? 0.12 : 0.5) * goal && g.upCost(k) < S.coins * (saving ? 0.3 : 1)) g.buy(k);
 }
-// saving: what comes back must be what went out
-saveGame(); const before = JSON.stringify(S);
-check(loadGame(), 'the save loads'); S.last = JSON.parse(before).last;
-check(JSON.stringify(S) === before, 'the save comes back unchanged');
-check(G.tools.length === (SOL[G.hill.id] || []).length, 'the tools are back on the hill');
-console.log('\nwhole game: ' + Math.round(total / 60) + ' min of hill time, ' + S.stats.fruit + ' fruit shaken down, ' + S.stats.gold + ' golden, ' + S.stats.windfalls + ' windfalls, ' + S.stats.lost + ' lost, Luck ' + luck() + ', ' + Math.round(S.stats.earned) + ' coins earned');
-console.log(bad ? bad + ' PROBLEMS' : 'all good');
-process.exit(bad ? 1 : 0);
+console.log(log.join('\n')); console.log(`${fmt(t)}  hill finished. rate ${rate().toFixed(0)}/s, coins ${Math.round(S.coins)}, luck ${g.luck()}, ribbons ${g.ribbons()}, shed ${g.UPG_ORDER.map(k => S.up[k] || 0).join('/')}`);

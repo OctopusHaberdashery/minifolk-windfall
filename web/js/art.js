@@ -216,10 +216,119 @@ function uiIcon(name, px) {
     case 'lock': g.beginPath(); g.arc(16, 13, 5.5, Math.PI, 0); g.strokeStyle = INK; g.lineWidth = 4.2; g.stroke(); g.strokeStyle = '#9a9aa2'; g.lineWidth = 2.2; g.stroke(); g.beginPath(); rrect(g, 8, 13, 16, 13, 3); fs(g, '#b07a42'); g.beginPath(); g.arc(16, 19.5, 2, 0, TAU); g.fillStyle = INK; g.fill(); break;
     case 'wind': g.strokeStyle = INK; g.lineWidth = 4; for (const pass of [0, 1]) { if (pass) { g.strokeStyle = '#dff1fb'; g.lineWidth = 2.2; } g.beginPath(); g.moveTo(4, 12); g.lineTo(20, 12); g.arc(20, 8.5, 3.5, Math.PI / 2, -Math.PI * 0.9, true); g.stroke(); g.beginPath(); g.moveTo(4, 19); g.lineTo(24, 19); g.arc(24, 22.5, 3.5, -Math.PI / 2, Math.PI * 0.9); g.stroke(); } break;
     case 'book': g.beginPath(); rrect(g, 6, 6, 20, 21, 2.5); fs(g, '#4f7fb8'); g.beginPath(); rrect(g, 9, 6, 17, 18, 1.5); fs(g, PAPER, 1); line(g, 12.5, 11, 22.5, 11, rgba(INK, 0.5), 1.2); line(g, 12.5, 15, 22.5, 15, rgba(INK, 0.5), 1.2); line(g, 12.5, 19, 19, 19, rgba(INK, 0.5), 1.2); break;
-    default: if (PROD[name]) { const s = produceIcon(name, px); return ART.spr[key] = s; }
+    default: if (ICONS[name]) ICONS[name](g, lw); else if (PROD[name]) { const s = produceIcon(name, px); return ART.spr[key] = s; }
   }
   return ART.spr[key] = stickerize(c, Math.max(1.5, px * 0.035));
 }
 function uiURL(name) { return iconURL('u-' + name, () => uiIcon(name, 96), 96); }
 function figureURL(head, body) { return iconURL('f-' + head + body, () => { const c = newCanvas(96, 110), g = c.getContext('2d'); drawMinifolk(g, 48, 102, 26, { head, body, arms: 0.9 }); return stickerize(c, 3); }, 96); }
+
+// ---------------------------------------------------------------- more small pictures (32 units square)
+const ICONS = {
+  stall(g) { g.beginPath(); rrect(g, 6, 15, 20, 12, 2); fs(g, '#c9a060'); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(4 + i * 6, 8); g.lineTo(10 + i * 6, 8); g.lineTo(10 + i * 6, 13); g.quadraticCurveTo(7 + i * 6, 16.5, 4 + i * 6, 13); g.closePath(); fs(g, i % 2 ? PAPER : '#d8463a'); } ball(g, 12, 19, 3.2, 3.2, '#d8463a', 1); ball(g, 19.5, 19.5, 3, 3, '#f5a020', 1); },
+  lamp(g) { line(g, 16, 3, 16, 7, INK, 2); g.beginPath(); rrect(g, 10, 7, 12, 3.5, 1.2); fs(g, '#8a5a32'); g.beginPath(); rrect(g, 9, 10.5, 14, 14, 3.5); fs(g, '#ffe48a'); g.beginPath(); g.arc(16, 18, 3.4, 0, TAU); g.fillStyle = '#fff8d0'; g.fill(); g.beginPath(); rrect(g, 10, 24.5, 12, 3.5, 1.2); fs(g, '#8a5a32'); },
+  go(g) { g.beginPath(); g.moveTo(10, 6); g.lineTo(26, 16); g.lineTo(10, 26); g.closePath(); fs(g, PAPER, 1.6); },
+  stop(g) { g.beginPath(); rrect(g, 8, 8, 16, 16, 3); fs(g, PAPER, 1.6); },
+  again(g) { g.beginPath(); g.arc(16, 16, 9, -0.4, Math.PI * 1.45); g.strokeStyle = INK; g.lineWidth = 6.4; g.stroke(); g.strokeStyle = PAPER; g.lineWidth = 3.6; g.stroke(); g.beginPath(); g.moveTo(19, 4.5); g.lineTo(27.5, 10); g.lineTo(18.5, 14); g.closePath(); fs(g, PAPER, 1.4); },
+  hint(g) { g.beginPath(); g.arc(16, 13, 8, Math.PI * 0.8, Math.PI * 0.2); g.lineTo(19.5, 23); g.lineTo(12.5, 23); g.closePath(); fs(g, '#ffe48a'); g.beginPath(); rrect(g, 12, 23, 8, 4.5, 1.5); fs(g, '#9a9aa2'); shine(g, 12.5, 10, 2.2); },
+  follow(g) { g.beginPath(); g.moveTo(3, 16); g.quadraticCurveTo(16, 3, 29, 16); g.quadraticCurveTo(16, 29, 3, 16); g.closePath(); fs(g, PAPER); ball(g, 16, 16, 5.6, 5.6, '#4f7fb8', 1.2); g.beginPath(); g.arc(16, 16, 2.2, 0, TAU); g.fillStyle = INK; g.fill(); },
+  back(g) { g.beginPath(); g.moveTo(4, 16); g.lineTo(15, 6); g.lineTo(15, 12); g.lineTo(27, 12); g.lineTo(27, 20); g.lineTo(15, 20); g.lineTo(15, 26); g.closePath(); fs(g, PAPER, 1.6); },
+  fast(g) { for (const x of [5, 15]) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 11, 16); g.lineTo(x, 24); g.closePath(); fs(g, PAPER, 1.5); } },
+  broom(g) { line(g, 22, 5, 13, 18, INK, 4.2); line(g, 22, 5, 13, 18, '#b07a42', 2.2); g.beginPath(); g.moveTo(8, 16); g.lineTo(17, 21); g.lineTo(12, 29); g.lineTo(3, 24); g.closePath(); fs(g, '#f2c23a'); },
+  ribbon(g) { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(16 + s * 2, 17); g.lineTo(16 + s * 9, 29); g.lineTo(16 + s * 4.5, 26.5); g.lineTo(16 + s * 1, 29.5); g.closePath(); fs(g, '#3f6fb0'); } g.save(); g.translate(16, 13); g.beginPath(); for (let i = 0; i < 20; i++) { const a = i / 20 * TAU, r = i % 2 ? 9 : 10.6; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); fs(g, '#4f7fb8'); g.beginPath(); g.arc(0, 0, 5.6, 0, TAU); fs(g, PAPER, 1); g.restore(); },
+  solved(g) { ball(g, 16, 16, 11, 11, '#5aa335'); g.beginPath(); g.moveTo(10, 16.5); g.lineTo(14.5, 21); g.lineTo(22.5, 11.5); g.strokeStyle = INK; g.lineWidth = 5.4; g.stroke(); g.strokeStyle = PAPER; g.lineWidth = 3; g.stroke(); },
+  four(g, lw) { drawClover(g, 16, 16.5, 10.5, lw, 4, false, false); },
+  wish(g, lw) { drawClover(g, 16, 17, 10, lw, 3, false, false); },
+  thrift(g) { drawBar(g, 5, 22, 27, 14, 3.2, 'wood', 1.4); g.save(); g.translate(21, 10); g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i / 10 * TAU, r = i % 2 ? 3 : 7; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); fs(g, GOLD, 1.2); g.restore(); },
+  send(g) { g.beginPath(); g.arc(16, 9, 8, Math.PI, 0); g.closePath(); fs(g, GREEN); ball(g, 16, 20, 6.5, 6.5, '#d8463a'); line(g, 16, 13.5, 16, 9, STEM, 1.6); g.strokeStyle = PAPER; g.lineWidth = 1.6; for (const x of [6, 26]) { g.beginPath(); g.moveTo(x, 17); g.lineTo(x, 24); g.stroke(); } },
+  build(g) { g.save(); g.translate(16, 16); g.rotate(-0.7); g.beginPath(); rrect(g, -2, -4, 4, 16, 1.5); fs(g, '#b07a42'); g.beginPath(); rrect(g, -8, -11, 16, 8, 2); fs(g, '#9a9aa2'); g.restore(); },
+  map(g) { poly(g, [4, 8, 12, 5, 20, 8, 28, 5, 28, 24, 20, 27, 12, 24, 4, 27]); fs(g, PAPER); line(g, 12, 5, 12, 24, rgba(INK, 0.4), 1); line(g, 20, 8, 20, 27, rgba(INK, 0.4), 1); g.setLineDash([2.5, 2.5]); g.beginPath(); g.moveTo(8, 21); g.quadraticCurveTo(14, 10, 23, 13); g.strokeStyle = '#d8463a'; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); },
+  tree(g) { g.beginPath(); rrect(g, 13.5, 17, 5, 11, 1.5); fs(g, '#8a5a32'); for (const [x, y, r] of [[10, 13, 6.5], [22, 13, 6.5], [16, 8.5, 7.5]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); fs(g, GREEN); } ball(g, 12, 14, 2.2, 2.2, '#d8463a', 0.8); ball(g, 20.5, 11, 2.2, 2.2, '#d8463a', 0.8); },
+  fork(g) { line(g, 16, 28, 16, 17, INK, 5); line(g, 16, 28, 16, 17, '#b07a42', 3); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(16, 17); g.quadraticCurveTo(16 + s * 2, 9, 16 + s * 9, 5); g.strokeStyle = INK; g.lineWidth = 5; g.stroke(); g.strokeStyle = s > 0 ? GOLD : '#b07a42'; g.lineWidth = 3; g.stroke(); } },
+  pip(g) { drawMinifolk(g, 16, 30, 8.5, { head: 'pear', body: '#3f9a8a', arms: 0.7 }); },
+  cart(g) { g.beginPath(); rrect(g, 5, 10, 20, 11, 2); fs(g, '#b07a42'); ball(g, 11, 24, 4, 4, '#6a4a32', 1.2); ball(g, 21, 24, 4, 4, '#6a4a32', 1.2); line(g, 25, 12, 30, 7, INK, 2.6); ball(g, 11, 9, 3, 3, '#d8463a', 1); ball(g, 18, 8.5, 3, 3, '#f5a020', 1); },
+  text(g) { g.beginPath(); rrect(g, 6, 4, 20, 24, 2.5); fs(g, PAPER); for (const y of [10, 14, 18, 22]) line(g, 10, y, y === 22 ? 18 : 22, y, rgba(INK, 0.5), 1.3); },
+  speaker(g) { poly(g, [5, 12, 11, 12, 18, 6, 18, 26, 11, 20, 5, 20]); fs(g, PAPER); g.beginPath(); g.arc(18, 16, 6, -0.9, 0.9); g.strokeStyle = INK; g.lineWidth = 2; g.stroke(); g.beginPath(); g.arc(18, 16, 10, -0.8, 0.8); g.stroke(); },
+};
+
+// ---------------------------------------------------------------- the hill's own furniture, in pixels
+// a hollow-log pipe along a run of points
+function drawPipe(g, pts, r, lw, gold) {
+  const col = gold ? '#e8b83a' : '#a9743e';
+  g.lineJoin = 'round'; g.lineCap = 'butt';
+  const path = () => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); };
+  path(); g.strokeStyle = INK; g.lineWidth = r * 2 + lw * 2; g.stroke();
+  path(); g.strokeStyle = col; g.lineWidth = r * 2; g.stroke();
+  path(); g.strokeStyle = shade(col, 0.28); g.lineWidth = r * 0.5; g.save(); g.translate(-r * 0.45, -r * 0.2); g.stroke(); g.restore();
+  g.lineCap = 'round';
+}
+// the open end of a pipe, facing down
+function drawMouth(g, x, y, r, lw, gold) {
+  const col = gold ? '#e8b83a' : '#a9743e';
+  g.beginPath(); rrect(g, x - r * 1.22, y - r * 0.5, r * 2.44, r * 0.62, r * 0.2); fs(g, shade(col, 0.12), lw);
+  g.beginPath(); g.ellipse(x, y + r * 0.12, r * 0.95, r * 0.3, 0, 0, TAU); g.fillStyle = '#4a2f1c'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 0.8; g.stroke();
+}
+function drawHoop(g, x, y, r, lw, t, front) {
+  g.save(); g.translate(x, y);
+  g.beginPath(); if (front) g.ellipse(0, 0, r, r * 0.34, 0, 0, Math.PI); else g.ellipse(0, 0, r, r * 0.34, 0, Math.PI, TAU);
+  g.strokeStyle = INK; g.lineWidth = r * 0.2 + lw * 2; g.stroke(); g.strokeStyle = front ? '#ffd84a' : '#c8981a'; g.lineWidth = r * 0.2; g.stroke();
+  if (front) for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1, q = 0.5 + 0.5 * Math.sin(t * 5 + i * 2); g.beginPath(); g.arc(Math.cos(a) * r * 1.1, Math.sin(a) * r * 0.5, r * 0.07 * q, 0, TAU); g.fillStyle = '#fff3a8'; g.fill(); }
+  g.restore();
+}
+// a patch of nettles: nothing can be planted here
+function drawNettles(g, x, y, w, h, s, lw, rnd) {
+  g.save(); g.beginPath(); rrect(g, x, y, w, h, s * 0.02); g.clip();
+  g.fillStyle = 'rgba(46,96,40,.34)'; g.fillRect(x, y, w, h);
+  const n = Math.max(6, Math.round(w * h / (s * s) * 520));
+  for (let i = 0; i < n; i++) {
+    const px = x + rnd() * w, py = y + rnd() * h, k = s * (0.012 + rnd() * 0.008), a = -Math.PI / 2 + (rnd() - 0.5) * 0.9;
+    line(g, px, py + k, px + Math.cos(a) * k * 1.6, py + k + Math.sin(a) * k * 1.6, 'rgba(40,84,34,.8)', lw * 0.8);
+    for (const sgn of [-1, 1]) leaf(g, px + Math.cos(a) * k, py + k + Math.sin(a) * k, a + sgn * 0.9, k * 1.2, k * 0.42, i % 3 ? '#4d8f3a' : '#5fa446', lw * 0.5);
+  }
+  g.restore();
+  g.save(); g.setLineDash([s * 0.012, s * 0.012]); g.beginPath(); rrect(g, x, y, w, h, s * 0.02); g.strokeStyle = 'rgba(36,70,30,.75)'; g.lineWidth = lw; g.stroke(); g.restore();
+}
+// a tangle of bramble, w by h pixels
+function brambleSprite(w, h, seed) {
+  const key = 'br|' + Math.round(w) + '|' + Math.round(h) + '|' + seed; if (ART.spr[key]) return ART.spr[key];
+  const c = newCanvas(w, h), g = c.getContext('2d'), r = mulberry32(seed), lw = Math.max(1, h * 0.03); g.lineCap = g.lineJoin = 'round';
+  const n = Math.max(3, Math.round(w / h * 3.2));
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
+    const x0 = (i + r() * 0.6 - 0.3) / n * w, x1 = x0 + (r() - 0.5) * w * 0.5, top = h * (0.08 + r() * 0.3);
+    g.beginPath(); g.moveTo(x0, h * 1.05); g.bezierCurveTo(x0 + (r() - 0.5) * h, h * 0.3, x1 - h * 0.6, top - h * 0.2, x1, top + h * 0.2 + r() * h * 0.3);
+    g.strokeStyle = INK; g.lineWidth = h * 0.085 + lw; g.stroke(); g.strokeStyle = pass ? '#6a8a3a' : '#4f6f2c'; g.lineWidth = h * 0.085; g.stroke();
+    for (let k = 0; k < 3; k++) { const t = 0.3 + k * 0.25, px = x0 + (x1 - x0) * t + (r() - 0.5) * h * 0.2, py = h * (1.0 - t * 0.75) + (r() - 0.5) * h * 0.1; LW = lw * 0.7; leaf(g, px, py, r() * TAU, h * 0.2, h * 0.075, pass ? '#5a9a3a' : '#3f7a2a', lw * 0.6); if (r() < 0.35) { g.beginPath(); g.arc(px + h * 0.07, py - h * 0.03, h * 0.045, 0, TAU); g.fillStyle = r() < 0.5 ? '#5a2a5a' : '#b83a4a'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 0.5; g.stroke(); } }
+  }
+  return ART.spr[key] = c;
+}
+// a wooden board with writing on it; (x, y) is the middle
+function drawSign(g, x, y, w, h, text, sub, lw, col) {
+  g.save(); g.translate(x, y);
+  g.beginPath(); rrect(g, -w / 2, -h / 2, w, h, h * 0.2); const gr = g.createLinearGradient(0, -h / 2, 0, h / 2); gr.addColorStop(0, col || '#f6e7c0'); gr.addColorStop(1, shade(col || '#f6e7c0', -0.12)); g.fillStyle = gr; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 1.3; g.stroke();
+  for (const sx of [-1, 1]) { g.beginPath(); g.arc(sx * (w / 2 - h * 0.2), 0, h * 0.045, 0, TAU); g.fillStyle = rgba(INK, 0.55); g.fill(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK;
+  let fz = h * (sub ? 0.4 : 0.52); g.font = `900 ${fz}px ${FONT}`; const tw = g.measureText(text).width, room = w - h * 0.75; if (tw > room) { fz *= room / tw; g.font = `900 ${fz}px ${FONT}`; }
+  g.fillText(text, 0, sub ? -h * 0.15 : h * 0.03);
+  if (sub) { let sz = h * 0.27; g.font = `800 ${sz}px ${FONT}`; const sw = g.measureText(sub).width; if (sw > room) { sz *= room / sw; g.font = `800 ${sz}px ${FONT}`; } g.fillStyle = '#6a4a32'; g.fillText(sub, 0, h * 0.24); }
+  g.restore();
+}
+const FONT = '"Nunito","Varela Round","Trebuchet MS","Segoe UI",Roboto,system-ui,sans-serif';
+// a rosette for a stretch's ribbons: kind 'solved' | 'four' | 'thrift', lit or not
+function drawRosette(g, x, y, r, kind, lit, lw) {
+  const col = !lit ? '#cdbf9c' : kind === 'solved' ? '#5aa335' : kind === 'four' ? '#3f9a5a' : '#f2c23a';
+  g.save(); g.translate(x, y); g.globalAlpha = lit ? 1 : 0.6;
+  g.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = i % 2 ? r * 0.84 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fillStyle = col; g.fill(); g.strokeStyle = INK; g.lineWidth = lw; g.stroke();
+  g.beginPath(); g.arc(0, 0, r * 0.6, 0, TAU); g.fillStyle = lit ? PAPER : '#e4d8b8'; g.fill(); g.strokeStyle = rgba(INK, 0.6); g.lineWidth = lw * 0.6; g.stroke();
+  if (kind === 'solved') { g.beginPath(); g.moveTo(-r * 0.3, 0); g.lineTo(-r * 0.06, r * 0.24); g.lineTo(r * 0.32, -r * 0.24); g.strokeStyle = lit ? '#3f7f25' : rgba(INK, 0.35); g.lineWidth = r * 0.2; g.stroke(); }
+  else if (kind === 'four') drawClover(g, 0, r * 0.03, r * 0.42, lw * 0.5, 4, !lit, false);
+  else { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i / 10 * TAU, q = i % 2 ? r * 0.2 : r * 0.46; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fillStyle = lit ? GOLD : '#cdbf9c'; g.fill(); g.strokeStyle = rgba(INK, 0.6); g.lineWidth = lw * 0.5; g.stroke(); }
+  g.restore();
+}
+// the outline of a tool that is not there yet (a hint, or something being dragged)
+function toolOutline(g, type, x, y, a, s) {
+  const T = TOOL[type];
+  if (T.kind === 'bar' || T.kind === 'seesaw') { const c = Math.cos(a) * T.len / 2 * s, sn = Math.sin(a) * T.len / 2 * s; capsulePath(g, x - c, y - sn, x + c, y + sn, T.r * s); }
+  else if (T.kind === 'pin') { g.beginPath(); g.arc(x, y, T.len * s, 0, TAU); }
+  else { g.beginPath(); g.arc(x, y, T.r * s, 0, TAU); if (T.kind === 'fan') { g.moveTo(x + Math.cos(a) * T.r * s, y + Math.sin(a) * T.r * s); g.lineTo(x + Math.cos(a) * T.r * s * 2.4, y + Math.sin(a) * T.r * s * 2.4); } }
+}
 ;(window.__stage = window.__stage || []).push('art.js loaded');

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#3f7f25">
 <!--pwa-->
 <title>Minifolk Windfall</title>
-<meta name="claude:search" content="Minifolk Windfall is a cosy physics game for a phone. Fruit with real weight, spin and drag falls from a tree down an orchard hill, and you place planks, stakes and springcaps so each kind lands in the right basket. Eight hills, upgrades and a Luck stat, drawn in a warm papercraft style. A falling ball, peg board and sorting puzzle with idle, incremental progress.">
+<meta name="claude:search" content="Minifolk Windfall is a cosy physics puzzle game for a phone. An orchard hill is built one screen at a time: place planks, stakes and springcaps, press Go, and watch fruit with real weight, spin and drag roll down to the basket. Each solved stretch joins the hill above it, so fruit sent from the top runs through the whole machine, paying coins at every basket. Eight orchards, forty stretches, ribbons, four-leaf clovers, a Luck stat, upgrades and idle earnings, drawn in a warm papercraft style.">
 <style>
 :root{
   --ink:#3d2a1f; --ink2:#6a4a32; --paper:#fbf3df; --paper2:#f4e4bc; --paper3:#ead6a6;
@@ -21,13 +21,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#3a6a34;font-family:va
 canvas#game{position:fixed;top:0;right:0;bottom:0;left:0;display:block;touch-action:none}
 #safe{position:fixed;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);left:env(safe-area-inset-left);pointer-events:none;visibility:hidden}
 .ico{width:1.6rem;height:1.6rem;vertical-align:middle;object-fit:contain;pointer-events:none}
-.ico.sm{width:1.15rem;height:1.15rem}.ico.lg{width:2.5rem;height:2.5rem}
+.ico.sm{width:1.15rem;height:1.15rem}.ico.lg{width:2.5rem;height:2.5rem}.ico.xl{width:3.4rem;height:3.4rem}
 .hidden{display:none!important}
 
 /* ---------- buttons */
 .btn{font:inherit;font-weight:800;color:var(--ink);border:2px solid var(--ink);border-radius:.8rem;padding:.45rem .9rem;
   background:linear-gradient(#fffaf0,#f1dfb4);box-shadow:0 .22rem 0 var(--ink),0 .35rem .6rem var(--shadow);cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;gap:.35rem;font-size:.95rem;line-height:1.1;position:relative;top:0;transition:top .05s,box-shadow .05s;touch-action:none}
+  display:inline-flex;align-items:center;justify-content:center;gap:.35rem;font-size:.95rem;line-height:1.1;position:relative;top:0;transition:top .05s,box-shadow .05s;touch-action:manipulation}
 .btn:active{top:.18rem;box-shadow:0 .04rem 0 var(--ink),0 .1rem .3rem var(--shadow)}
 .btn.green{background:linear-gradient(#8fd06a,#4f9a30);color:#fff;text-shadow:0 1px 0 #2a5a18}
 .btn.red{background:linear-gradient(#f08070,#c8382a);color:#fff;text-shadow:0 1px 0 #6a1a10}
@@ -35,6 +35,8 @@ canvas#game{position:fixed;top:0;right:0;bottom:0;left:0;display:block;touch-act
 .btn.on{background:linear-gradient(#8fd06a,#4f9a30);color:#fff}
 .btn[disabled],.btn.dis{filter:grayscale(.7) brightness(.92);opacity:.6}
 .btn.wide{width:100%;margin-top:.6rem}
+.btn.pulse{animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 
 /* ---------- title */
 #title{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;padding:1rem;
@@ -51,6 +53,7 @@ canvas#game{position:fixed;top:0;right:0;bottom:0;left:0;display:block;touch-act
 @keyframes float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-.4rem) rotate(1deg)}}
 .menu{display:flex;flex-direction:column;gap:.8rem;min-width:15rem}
 .menu .btn{font-size:1.2rem;padding:.75rem 1.2rem}
+.menu .btn.small{font-size:.95rem;padding:.5rem 1rem}
 .ver{position:fixed;bottom:calc(.4rem + env(safe-area-inset-bottom));right:calc(.8rem + env(safe-area-inset-right));color:#fff6dc;opacity:.7;font-size:.75rem;font-weight:700;z-index:31}
 body.land .logo{margin-bottom:.8rem}body.land .logo h1{font-size:clamp(2.2rem,11vh,4rem)}
 
@@ -58,66 +61,96 @@ body.land .logo{margin-bottom:.8rem}body.land .logo h1{font-size:clamp(2.2rem,11
 #hud{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;z-index:10}
 body.title #hud{visibility:hidden}
 .pill{display:flex;align-items:center;gap:.3rem;background:var(--paper);border:2px solid var(--ink);border-radius:2rem;padding:.15rem .65rem .15rem .2rem;
-  font-weight:900;font-size:1rem;box-shadow:0 .2rem 0 var(--ink),0 .3rem .6rem var(--shadow);white-space:nowrap;pointer-events:auto}
+  font-weight:900;font-size:1rem;box-shadow:0 .2rem 0 var(--ink),0 .3rem .6rem var(--shadow);white-space:nowrap;pointer-events:auto;cursor:pointer}
 .pill .ico{width:1.6rem;height:1.6rem}
+.pill.bump{animation:bump .18s ease-out}
+@keyframes bump{0%{transform:scale(1)}50%{transform:scale(1.12)}100%{transform:scale(1)}}
 .bar{height:.55rem;background:#d8c49a;border:1.5px solid var(--ink);border-radius:1rem;overflow:hidden;flex:1}
 .bar > i{display:block;height:100%;width:0;background:linear-gradient(#9ad870,#4f9a30);border-radius:1rem;transition:width .25s}
 .bar.gold > i{background:linear-gradient(#ffe48a,#e8aa2a)}
 #topbar{position:absolute;top:calc(.45rem + env(safe-area-inset-top));left:calc(.45rem + env(safe-area-inset-left));right:calc(.45rem + env(safe-area-inset-right));display:flex;gap:.4rem;align-items:stretch}
 #purse{display:flex;flex-direction:column;gap:.4rem;justify-content:space-between;min-width:6.4rem}
-#luckPill{cursor:pointer}#luckPill .bar{min-width:2rem}#luckPill .ico.sm{width:1.05rem;height:1.05rem;margin-left:.1rem}
-.goal{flex:1;min-width:0;background:var(--paper);border:2px solid var(--ink);border-radius:1rem;padding:.3rem .6rem;box-shadow:0 .2rem 0 var(--ink),0 .3rem .6rem var(--shadow);cursor:pointer;pointer-events:auto;display:flex;flex-direction:column;justify-content:center}
-.goal .gt{font-weight:900;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.goal .gt b{display:inline-block;background:var(--ink);color:var(--paper);border-radius:1rem;min-width:1.3rem;text-align:center;padding:0 .3rem;font-size:.8rem}
-.goal .tier{color:var(--ink2);font-size:.8rem}
-.goal .reqs{display:flex;gap:.2rem .6rem;flex-wrap:wrap;margin-top:.2rem}
-.req{display:flex;align-items:center;gap:.25rem;font-size:.78rem;font-weight:800;flex:1;min-width:6.2rem}
-.req .ico{width:1.25rem;height:1.25rem}
-.req span{min-width:2.3rem;text-align:right}
+#luckPill .bar{min-width:2rem}#luckPill .ico.sm{width:1.05rem;height:1.05rem;margin-left:.1rem}
+.card{flex:1;min-width:0;background:var(--paper);border:2px solid var(--ink);border-radius:1rem;padding:.3rem .6rem;box-shadow:0 .2rem 0 var(--ink),0 .3rem .6rem var(--shadow);cursor:pointer;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;gap:.15rem}
+.card .ct{font-weight:900;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ct b{display:inline-block;background:var(--ink);color:var(--paper);border-radius:1rem;min-width:1.3rem;text-align:center;padding:0 .4rem;font-size:.8rem;margin-right:.15rem}
+.card .cs{font-size:.78rem;font-weight:800;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:.3rem}
+.card .cs .ico{width:1.1rem;height:1.1rem}
+.nudge{display:flex;gap:.3rem;align-items:stretch;height:100%;min-height:2.6rem}
+.nudge .btn.mini{flex:1;min-width:0;font-size:1.05rem;padding:.1rem 0}
+body.land .nudge{flex-wrap:wrap}body.land .nudge .btn.mini{flex:1 0 28%;min-height:2rem}
+.rib{display:inline-flex;align-items:center;gap:.12rem;font-size:.78rem;font-weight:900;color:var(--ink2);margin-right:.35rem}
+.rib .ico{width:1.25rem;height:1.25rem}
+.rib.off .ico{filter:grayscale(1);opacity:.45}
+.rib.ok{color:var(--green2)}.rib.no{color:var(--red)}
 #menuBtn{align-self:flex-start;padding:.3rem;border-radius:.8rem;pointer-events:auto}
 #menuBtn .ico{width:1.7rem;height:1.7rem}
 
-#toolbar{position:absolute;left:calc(.4rem + env(safe-area-inset-left));right:calc(.4rem + env(safe-area-inset-right));bottom:calc(.4rem + env(safe-area-inset-bottom));display:flex;gap:.4rem;align-items:stretch;pointer-events:auto;
+#toolbar{position:absolute;left:calc(.4rem + env(safe-area-inset-left));right:calc(.4rem + env(safe-area-inset-right));bottom:calc(.4rem + env(safe-area-inset-bottom));pointer-events:auto;
   background:linear-gradient(#b98548,#8a5a32);border:2px solid var(--ink);border-radius:1rem;padding:.4rem .4rem .55rem;box-shadow:0 .25rem 0 var(--ink),0 .4rem .8rem var(--shadow)}
-#slots{flex:1;min-width:0;display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;padding-bottom:.25rem;margin-bottom:-.25rem;touch-action:none}
+#hillBar,#buildBar{display:flex;gap:.4rem;align-items:stretch;min-height:3.9rem}
+body.mode-hill #buildBar,body.mode-build #hillBar{display:none}
+#slots{flex:1;min-width:0;display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:none;padding-bottom:.25rem;margin-bottom:-.25rem;touch-action:none}
 #slots::-webkit-scrollbar{display:none}
-.btn.tool{flex-direction:column;gap:.1rem;padding:.3rem .35rem .25rem;font-size:.66rem;min-width:3.5rem;border-radius:.7rem;flex:0 0 auto;white-space:nowrap}
+.btn.tool{flex-direction:column;gap:.1rem;padding:.3rem .35rem .25rem;font-size:.66rem;min-width:3.3rem;border-radius:.7rem;flex:0 0 auto;white-space:nowrap;touch-action:none}
 .btn.tool .ico{width:2rem;height:2rem}
 .btn.tool.slot{flex:1 1 0;min-width:0;max-width:4.8rem}
 .btn.tool.slot span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .btn.tool.empty{filter:grayscale(.8) brightness(.9);opacity:.6}
-.btn.tool.big{background:linear-gradient(#ffe48a,#e8aa2a)}
-#hillsBtn.big{background:linear-gradient(#8fd06a,#4f9a30);color:#fff;text-shadow:0 1px 0 #2a5a18}
+.btn.tool.grow{flex:1 1 auto;min-width:0;font-size:.8rem}
+.btn.tool.grow span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#goBtn{min-width:4.4rem;font-size:.95rem}
+#goBtn .ico{width:2.1rem;height:2.1rem}
+.stack{display:flex;flex-direction:column;gap:.3rem;justify-content:space-between}
+.btn.mini{padding:.15rem .4rem;font-size:.66rem;border-radius:.6rem;flex:1;min-width:2.7rem;box-shadow:0 .15rem 0 var(--ink)}
+.btn.mini .ico{width:1.05rem;height:1.05rem}
 .badge{position:absolute;top:-.4rem;right:-.3rem;min-width:1.15rem;height:1.15rem;padding:0 .2rem;border-radius:1rem;background:var(--paper);border:2px solid var(--ink);font-style:normal;font-size:.68rem;font-weight:900;line-height:.92rem;text-align:center;color:var(--ink)}
 #shedBadge{background:var(--red);color:#fff}
 
 /* a phone on its side, or the inner screen turned: the bars move to the sides and the hill keeps its full height */
 body.land #topbar{right:auto;bottom:calc(.45rem + env(safe-area-inset-bottom));flex-direction:column;width:11rem;align-items:stretch}
 body.land #purse{flex-direction:column;justify-content:flex-start}
-body.land .goal{flex:0 0 auto}
-body.land .req{min-width:100%}
+body.land .card{flex:0 0 auto}
+body.land .card .ct,body.land .card .cs{white-space:normal}
 body.land #menuBtn{margin-top:auto}
-body.land #toolbar{left:auto;top:calc(.45rem + env(safe-area-inset-top));flex-direction:column;width:5.4rem;padding:.4rem}
+body.land #toolbar{left:auto;top:calc(.45rem + env(safe-area-inset-top));width:5.6rem;padding:.4rem}
+body.land #hillBar,body.land #buildBar{flex-direction:column;height:100%}
 body.land #slots{flex-direction:column;overflow-x:hidden;overflow-y:auto;padding:.35rem .3rem 0 0;margin:0}
 body.land .btn.tool{min-width:0}
 body.land .btn.tool.slot{flex:0 0 auto;max-width:none}
+body.land .btn.tool.grow{flex:0 0 auto}
+body.land .stack{flex-direction:column;align-self:stretch}body.land .stack .btn.mini{width:100%;padding-left:.2rem;padding-right:.2rem;justify-content:center}
 
 /* ---------- notes */
-#toasts{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(6.6rem + env(safe-area-inset-bottom));width:min(26rem,92vw);display:flex;flex-direction:column;gap:.4rem;align-items:center;pointer-events:none;z-index:14}
-body.land #toasts{left:calc(.45rem + env(safe-area-inset-left));transform:none;bottom:calc(3.6rem + env(safe-area-inset-bottom));width:11rem}
+#toasts{position:absolute;left:50%;transform:translateX(-50%);top:6rem;width:min(26rem,92vw);display:flex;flex-direction:column;gap:.4rem;align-items:center;pointer-events:none;z-index:14}
+body.land #toasts{left:calc(.45rem + env(safe-area-inset-left));transform:none;top:auto!important;bottom:calc(3.6rem + env(safe-area-inset-bottom));width:11rem}
+body.land #nextBtn span{white-space:normal;line-height:1.05}body.land #nextBtn span i{display:block;height:0}
+.pipnote{display:flex;gap:.4rem;align-items:center;text-align:left;background:#fffbe9;border:2px dashed var(--ink);border-radius:.8rem;padding:.3rem .55rem;margin:.35rem 0;font-size:.82rem}.pipnote .ico{width:1.5rem;height:1.7rem;flex:0 0 auto}
 body.land .toast{font-size:.8rem;padding:.4rem .5rem}
 .toast{pointer-events:auto;background:var(--paper);border:2px solid var(--ink);border-radius:1rem;padding:.45rem .8rem;font-weight:700;font-size:.9rem;line-height:1.3;text-align:center;box-shadow:0 .2rem 0 var(--ink),0 .4rem .8rem var(--shadow);animation:pop .25s ease-out;transition:opacity .3s,transform .3s}
-.toast.tip{background:#fffbe9;border-style:dashed}
+.toast.tip{background:#fffbe9;border-style:dashed;text-align:left;display:flex;gap:.5rem;align-items:center}
+.toast.tip .ico{width:2.4rem;height:2.6rem;flex:0 0 auto}
 .toast.warn{background:#ffe3d8}
 .toast.out{opacity:0;transform:translateY(.5rem)}
 .toast .ico{width:1.3rem;height:1.3rem}
 @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
-#banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);width:min(22rem,88vw);background:var(--paper);border:3px solid var(--ink);border-radius:1.4rem;padding:1rem 1.1rem 1.1rem;text-align:center;
+#banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:min(23rem,90vw);background:var(--paper);border:3px solid var(--ink);border-radius:1.4rem;padding:1rem 1.1rem 1.1rem;text-align:center;
   box-shadow:0 .35rem 0 var(--ink),0 .8rem 1.6rem var(--shadow);pointer-events:auto;animation:pop .3s ease-out;z-index:15}
-#banner .bt{font-size:1.7rem;font-weight:900;color:var(--green2)}
-#banner .bs{font-size:1.3rem;font-weight:900;margin:.2rem 0 .4rem}
+#banner .bt{font-size:1.7rem;font-weight:900;color:var(--green2);line-height:1.1}
+#banner .bs{font-size:1.15rem;font-weight:900;margin:.3rem 0 .3rem}
 #banner .bn{font-weight:700;font-size:.92rem;color:var(--ink2);line-height:1.3}
-#banner .row{display:flex;gap:.6rem;justify-content:center;margin-top:.8rem}
+#banner .row{display:flex;gap:.6rem;justify-content:center;margin-top:.8rem;flex-wrap:wrap}
+.ribrow{display:flex;justify-content:center;gap:.9rem;margin:.6rem 0 .3rem}
+.ribbig{display:flex;flex-direction:column;align-items:center;gap:.1rem;font-size:.72rem;font-weight:900;color:var(--ink2);width:5.2rem}
+.ribbig .ico{width:3rem;height:3rem}
+.ribbig.off .ico{filter:grayscale(1);opacity:.35}
+.ribbig.new .ico{animation:stamp .45s cubic-bezier(.2,2.2,.4,1) both}
+.ribbig.new:nth-child(2) .ico{animation-delay:.25s}.ribbig.new:nth-child(3) .ico{animation-delay:.5s}
+.ribbig.new{color:var(--green2)}
+@keyframes stamp{0%{transform:scale(2.6) rotate(-25deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(0)}}
+#pop{position:absolute;transform:translate(-50%,-100%);background:var(--paper);border:2px solid var(--ink);border-radius:1rem;padding:.5rem .6rem;box-shadow:0 .25rem 0 var(--ink),0 .5rem 1rem var(--shadow);pointer-events:auto;z-index:13;text-align:center;animation:pop .15s ease-out;min-width:10rem}
+#pop .pt{font-weight:900;font-size:.95rem;margin-bottom:.25rem}
+#pop .row{display:flex;gap:.4rem;justify-content:center;margin-top:.4rem}
 
 /* ---------- panels */
 #panel{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:rgba(30,20,10,.45);display:flex;align-items:center;justify-content:center;pointer-events:auto;
@@ -132,8 +165,6 @@ body.land .toast{font-size:.8rem;padding:.4rem .5rem}
 .rowc .rt{flex:1;min-width:0;font-size:.95rem;line-height:1.3}
 .rowc .sm,.sm{font-size:.8rem;font-weight:600;color:var(--ink2)}
 .rowc.dim{opacity:.55}
-.rowc.here{background:#eef6d6;border-radius:.8rem;padding-left:.5rem;padding-right:.5rem}
-.rowc .btn{touch-action:manipulation}
 .btn.buy{min-width:4.6rem}
 .lv{font-size:.78rem;font-weight:800;color:var(--green2)}
 .tag{font-size:.75rem;font-weight:900;color:var(--green2);white-space:nowrap}
@@ -143,29 +174,53 @@ body.land .toast{font-size:.8rem;padding:.4rem .5rem}
 .stats{margin-top:.9rem;font-size:.88rem;font-weight:700;line-height:1.9}
 .stats b{float:right}
 .how p{margin:.2rem 0 .7rem;font-size:.9rem;font-weight:600;line-height:1.4}
+.orch{border:2px solid var(--ink);border-radius:1rem;margin-bottom:.6rem;overflow:hidden;background:#fffaf0}
+.orch.locked{opacity:.75;background:#efe6cc}
+.orch .oh{display:flex;align-items:center;gap:.5rem;padding:.4rem .6rem;background:var(--paper2);border-bottom:1.5px solid var(--paper3);font-weight:900}
+.orch .oh .on{flex:1;min-width:0}.orch .oh .on small{display:block;font-size:.74rem;font-weight:700;color:var(--ink2)}
+.orch .os{display:grid;grid-template-columns:repeat(5,1fr);gap:.35rem;padding:.45rem}
+.stt{border:1.5px solid var(--ink);border-radius:.6rem;background:var(--paper);padding:.25rem .1rem .2rem;text-align:center;font-weight:900;font-size:.78rem;cursor:pointer;box-shadow:0 .12rem 0 var(--ink)}
+.stt.next{background:linear-gradient(#ffe48a,#e8aa2a)}
+.stt.shut{opacity:.4;box-shadow:none}
+.stt .dots{display:flex;justify-content:center;gap:.12rem;margin-top:.15rem}
+.stt .dots i{width:.5rem;height:.5rem;border-radius:50%;border:1.5px solid var(--ink);background:#e4d8b8}
+.stt .dots i.s{background:#5aa335}.stt .dots i.f{background:#3fba6a}.stt .dots i.t{background:#f2c23a}
+textarea.save{width:100%;height:6.5rem;font:600 .72rem/1.3 ui-monospace,Menlo,monospace;border:2px solid var(--ink);border-radius:.7rem;padding:.4rem;background:#fffaf0;color:var(--ink);user-select:text;-webkit-user-select:text;resize:none;touch-action:auto}
 
 #loading{position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#3a6a34;color:#fff6dc;font-weight:900;font-size:1.4rem;padding:1rem;text-align:center}
 </style>
 </head>
-<body class="title">
+<body class="title mode-hill">
 <canvas id="game"></canvas>
 <div id="safe"></div>
 
 <div id="hud">
   <div id="topbar">
     <div id="purse">
-      <div class="pill"><img class="ico" id="coinIco" alt=""><span id="coins">0</span></div>
+      <div class="pill" id="coinPill"><img class="ico" id="coinIco" alt=""><span id="coins">0</span></div>
       <div class="pill" id="luckPill"><img class="ico" id="luckIco" alt=""><span id="luck">0</span><img class="ico sm" id="bellIco" alt=""><div class="bar gold"><i id="bellBar"></i></div></div>
     </div>
-    <div class="goal" id="goal"></div>
+    <div class="card" id="card"></div>
     <button class="btn" id="menuBtn"></button>
   </div>
   <div id="toasts"></div>
+  <div id="pop" class="hidden"></div>
   <div id="banner" class="hidden"></div>
   <div id="toolbar">
-    <div id="slots"></div>
-    <button class="btn tool big" id="shedBtn"></button>
-    <button class="btn tool big" id="hillsBtn"></button>
+    <div id="hillBar">
+      <button class="btn tool green" id="sendBtn"></button>
+      <button class="btn tool" id="followBtn"></button>
+      <button class="btn tool gold grow" id="nextBtn"></button>
+      <button class="btn tool" id="shedBtn"></button>
+      <button class="btn tool" id="mapBtn"></button>
+    </div>
+    <div id="buildBar">
+      <button class="btn tool" id="backBtn"></button>
+      <div id="slots"></div>
+      <div class="stack"><button class="btn mini" id="fastBtn"></button><button class="btn mini" id="clearBtn"></button></div>
+      <button class="btn tool" id="hintBtn"></button>
+      <button class="btn tool green" id="goBtn"></button>
+    </div>
   </div>
 </div>
 
@@ -175,11 +230,11 @@ body.land .toast{font-size:.8rem;padding:.4rem .5rem}
   <div class="logo">
     <div class="minifolks" id="titleFolk"></div>
     <h1>Minifolk<br><span>Windfall</span></h1>
-    <div class="sub">Shake the tree. Build the hill. Get lucky.</div>
+    <div class="sub">Build the hill. Send the fruit. Get lucky.</div>
   </div>
   <div class="menu" id="titleMenu"></div>
 </div>
-<div class="ver">v0.1</div>
+<div class="ver">v0.2</div>
 <div id="loading"><span>Climbing the tree…</span></div>
 
 <script>
@@ -207,6 +262,7 @@ body.land .toast{font-size:.8rem;padding:.4rem .5rem}
 </script>
 <script src="js/phys.js"></script>
 <script src="js/data.js"></script>
+<script src="js/levels.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/art.js"></script>
 <script src="js/render.js"></script>

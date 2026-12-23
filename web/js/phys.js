@@ -84,7 +84,7 @@ function physAddRotor(W, o) {
 }
 function physRotorCapsule(W, R, x1, y1, x2, y2, r, mat, ref) {
   const s = physShape(W, x1 === x2 && y1 === y2 ? 0 : 1, 0, 0, 0, 0, r, mat, ref); s.rotor = R; s.lx1 = x1; s.ly1 = y1; s.lx2 = x2; s.ly2 = y2;
-  R.shapes.push(s); R.reach = Math.max(R.reach, Math.hypot(x1, y1) + r, Math.hypot(x2, y2) + r); physRotorPose(R);
+  R.shapes.push(s); R.reach = Math.max(R.reach, Math.sqrt(x1 * x1 + y1 * y1) + r, Math.sqrt(x2 * x2 + y2 * y2) + r); physRotorPose(R);
   return s;
 }
 function physRemoveRotor(W, R) { const i = W.rotors.indexOf(R); if (i >= 0) W.rotors.splice(i, 1); }
@@ -138,14 +138,14 @@ function physForces(W, b, h) {
     wux = (z.ux || 0) * (z.layer ? Math.max(0, Math.min(1, 1 - (b.sy - z.y0) / z.layer)) : 1);
     break;
   }
-  if (frac > 0 && b.sub === 0) b.splash = Math.hypot(b.vx, b.vy);
+  if (frac > 0 && b.sub === 0) b.splash = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
   b.sub = frac;
   const dry = 1 - frac, vx0 = b.vx, vy0 = b.vy;
   const u = physAirAt(W, b.sx, b.sy), ax_ = u[0], ay_ = u[1];
   // gravity, less the weight of what it pushes aside; in water it also has to shove water out of its way (added mass, half the displaced)
   let fx = 0, fy = b.m * g - (W.rhoAir * dry + rhoW * frac) * b.vol * g;
   const mEff = b.m + 0.5 * rhoW * frac * b.vol;
-  let rvx = b.vx - ax_, rvy = b.vy - ay_, sp = Math.hypot(rvx, rvy);
+  let rvx = b.vx - ax_, rvy = b.vy - ay_, sp = Math.sqrt(rvx * rvx + rvy * rvy);
   if (dry > 0 && sp > 1e-6 && b.w !== 0 && W.rhoAir > 0) {
     // Magnus lift, omega x v, with the lift coefficient of a spinning sphere (Sawicki, Hubbard and Stronge 2003)
     const S = r * Math.abs(b.w) / sp, cl = Math.min(0.5, S <= 0.1 ? 1.5 * S : 0.09 + 0.6 * S), f = 0.5 * W.rhoAir * b.area * dry * cl * sp * (b.w > 0 ? 1 : -1);
@@ -155,12 +155,12 @@ function physForces(W, b, h) {
   b.vx += 0.5 * h * fx / mEff; b.vy += 0.5 * h * fy / mEff;
   // quadratic drag, taken implicitly so it can never overshoot
   if (dry > 0 && W.rhoAir > 0) {
-    rvx = b.vx - ax_; rvy = b.vy - ay_; sp = Math.hypot(rvx, rvy);
+    rvx = b.vx - ax_; rvy = b.vy - ay_; sp = Math.sqrt(rvx * rvx + rvy * rvy);
     const f = 1 / (1 + h * 0.5 * W.rhoAir * b.cd * b.area * dry * sp / mEff);
     b.vx = ax_ + rvx * f; b.vy = ay_ + rvy * f;
   }
   if (frac > 0) {
-    rvx = b.vx - wux; rvy = b.vy; sp = Math.hypot(rvx, rvy);
+    rvx = b.vx - wux; rvy = b.vy; sp = Math.sqrt(rvx * rvx + rvy * rvy);
     const f = 1 / (1 + h * 0.5 * rhoW * b.cd * b.area * frac * sp / mEff);
     // bobbing at the surface makes waves, which carry the bobbing away
     const lin = frac < 1 ? 1.2 * rhoW * r * r * Math.sqrt(g * r) : 0, f2 = f / (1 + h * lin / mEff);
@@ -299,7 +299,7 @@ function physImpacts(W, h) {
       const vimp = vn - c.dvn * (1 - tc / h);
       if (vimp > -PHYS.REST_V) continue;
       const oe = o || c.s; let e = physPairE(b.e, b.k, oe.e, oe.k);
-      if (W.plastic && -vimp > PHYS.YIELD_V) e *= Math.pow(PHYS.YIELD_V / -vimp, 0.25);
+      if (W.plastic && -vimp > PHYS.YIELD_V) e *= Math.sqrt(Math.sqrt(PHYS.YIELD_V / -vimp));
       const jn = -(1 + e) * c.mn * vimp;
       // friction in a bounce: enough to stop the slipping, but no more than mu times the blow
       let jt = -c.mt * (-rvx * ny + rvy * nx); const mx = c.mu * jn; jt = jt > mx ? mx : jt < -mx ? -mx : jt;
@@ -374,7 +374,7 @@ function physStep(W) {
       if (s.kind === 1) { const ex = s.x2 - s.x1, ey = s.y2 - s.y1, l2 = ex * ex + ey * ey; let t = l2 > 0 ? ((b.sx - s.x1) * ex + (b.sy - s.y1) * ey) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; qx = s.x1 + ex * t; qy = s.y1 + ey * t; }
       dx = b.sx - qx; dy = b.sy - qy; rr = b.r + s.r;
     }
-    const d = Math.hypot(dx, dy), pen = rr - d - PHYS.SLOP; if (pen <= 0 || d < 1e-9) continue;
+    const d = Math.sqrt(dx * dx + dy * dy), pen = rr - d - PHYS.SLOP; if (pen <= 0 || d < 1e-9) continue;
     const mv = Math.min(pen * 0.6, 0.004), ux = dx / d, uy = dy / d;
     if (o) { const fa = b.im / (b.im + o.im); b.x += ux * mv * fa; b.y += uy * mv * fa; o.x -= ux * mv * (1 - fa); o.y -= uy * mv * (1 - fa); physBallShape(o); }
     else { b.x += ux * mv; b.y += uy * mv; }
