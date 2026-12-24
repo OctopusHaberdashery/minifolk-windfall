@@ -1,112 +1,143 @@
-// Finds layouts that solve a stretch, and says how sturdy a layout is. Used by dev/solve.js and dev/check.js.
+// Finds layouts that solve an orchard down to a given screen, and says how sturdy a layout is.
+// A layout is one list of tools for each screen: [[[tool, x, y, degrees], ...], ...]. Used by dev/work.js and dev/check.js.
 'use strict';
 const g = require('./load');
-const { BOARD, TOOL, PROD } = g;
+const { BOARD, TOOL, SH } = g;
 
-function evalLayout(def, layout, goal) {
-  let pen = 0, four = false; const trails = [], wish = def.wish.map(() => 0); let steps = 0;
-  for (let trial = 0; trial < (def.lucky ? 2 : 1); trial++) {
-    const run = g.makeRun(def, layout, trial); run.rec = true; g.runToEnd(run); steps += run.step;
-    if (run.four) four = true; run.wish.forEach((n, i) => { wish[i] += n; });
-    for (const f of run.fruits) {
-      trails.push(f.trail);
-      if (f.st === 2) continue;
-      const gate = def.gates.find(q => q.kinds.indexOf(f.kind) >= 0), gx = (gate.x0 + gate.x1) / 2;
-      if (f.why === 'bramble' || f.why === 'wrong') pen += 1 + Math.abs(f.ex - gx);
-      else pen += 2.5 + Math.hypot(f.ex - gx, f.ey - 1.45);
+const copy = L => L.map(a => a.map(d => d.slice()));
+const sameTool = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3];
+// goal: null, { four: s } to also brush screen s's four-leaf, { wish: s } to brush all of screen s's wish clovers
+function evalChain(o, J, lay, goal) {
+  const run = g.makeRun(o, J, lay); run.rec = true; g.runToEnd(run);
+  const bot = o.stretches[J - 1]; let pen = 0; const trails = [];
+  for (const f of run.fruits) {
+    trails.push(f.trail);
+    if (f.st === 2) continue;
+    const low = f.why === 'bramble' || f.why === 'wrong' || f.why === 'pit' || f.why === 'thorn';
+    if (f.s === J - 1) {
+      const gate = bot.gates.find(q => q.kinds.indexOf(f.kind) >= 0), gx = gate ? (gate.x0 + gate.x1) / 2 : 0.6, gy = (J - 1) * SH + BOARD.rim;
+      pen += low ? 1 + Math.abs(f.ex - gx) : 2.5 + Math.hypot(f.ex - gx, f.ey - gy);
+    } else {
+      // lost higher up: what counts is how far it was from a gap that is still open
+      const def = o.stretches[f.s], nx = o.stretches[f.s + 1]; let d = 9;
+      def.gates.forEach((q, h) => { if (nx.plugs.indexOf(h) < 0) d = Math.min(d, Math.abs(f.ex - (q.x0 + q.x1) / 2)); });
+      pen += 4 * (J - 1 - f.s) + (low ? d : 1.5 + d + Math.abs(f.ey - (f.s * SH + BOARD.rim)));
     }
   }
   const ok = pen === 0;
-  if (goal === 'four' && !four) { let md = 9; for (const t of trails) for (let i = 0; i < t.length; i += 2) md = Math.min(md, Math.hypot(t[i] - def.four[0], t[i + 1] - def.four[1])); pen += 1 + md; }
-  if (goal === 'wish') { def.wish.forEach((w, i) => { if (!wish[i]) { let md = 9; for (const t of trails) for (let k = 0; k < t.length; k += 2) md = Math.min(md, Math.hypot(t[k] - w[0], t[k + 1] - w[1])); pen += 0.5 + md; } }); }
-  return { pen, ok, four, wish, trails, steps };
+  const near = (s, p) => { let md = 9; for (const t of trails) for (let i = 0; i < t.length; i += 2) md = Math.min(md, Math.hypot(t[i] - p[0], t[i + 1] - s * SH - p[1])); return md; };
+  if (goal && goal.four != null && !run.four[goal.four]) pen += 1 + near(goal.four, o.stretches[goal.four].four);
+  if (goal && goal.wish != null) o.stretches[goal.wish].wish.forEach((w, i) => { if (!run.wish[goal.wish][i]) pen += 0.5 + near(goal.wish, w); });
+  return { pen, ok, four: run.four, wish: run.wish, trails, steps: run.step, pace: g.runPace(run) };
 }
 function fits(def, d) { return !g.inZone(def, d[1], d[2]); }
-function randTool(def, type, rnd, trails) {
-  const T = TOOL[type]; let x, y;
-  const t = trails && trails.length ? trails[Math.floor(rnd() * trails.length)] : null;
-  if (t && t.length > 8 && rnd() < 0.85) { const i = 2 * Math.floor(rnd() * (t.length / 2)); x = t[i] + (rnd() - 0.5) * 0.12; y = t[i + 1] + (rnd() - 0.2) * 0.1; }
+function fitsAll(o, L) { for (let s = 0; s < L.length; s++) for (const d of L[s]) if (!fits(o.stretches[s], d)) return false; return true; }
+// a tool somewhere on screen s, most often near where fruit has been seen to go
+function randTool(def, s, type, rnd, trails) {
+  const T = TOOL[type]; let x, y, pts = null;
+  if (trails && rnd() < 0.85) { pts = []; for (const t of trails) for (let i = 0; i < t.length; i += 2) if (Math.floor(t[i + 1] / SH) === s) pts.push(t[i], t[i + 1] - s * SH); }
+  if (pts && pts.length > 8) { const i = 2 * Math.floor(rnd() * (pts.length / 2)); x = pts[i] + (rnd() - 0.5) * 0.12; y = pts[i + 1] + (rnd() - 0.2) * 0.1; }
   else { x = rnd() * BOARD.w; y = BOARD.top + rnd() * (BOARD.bot - BOARD.top); }
   const deg = T.kind === 'fan' ? Math.round(rnd() * 72) * 5 - 180 : T.turn ? Math.round((rnd() - 0.5) * 28) * 5 : 0;
   return g.toolFit(def, type, x, y, deg);
 }
-function pickTypes(tools, k, rnd) {
-  const bag = []; for (const t in tools) for (let i = 0; i < tools[t]; i++) bag.push(t);
-  for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const q = bag[i]; bag[i] = bag[j]; bag[j] = q; }
-  return bag.slice(0, k);
-}
-function construct(def, tools, k, rnd, goal) {
-  const layout = []; let ev = evalLayout(def, layout, goal);
-  for (const type of pickTypes(tools, k, rnd)) {
-    let d = null; for (let tries = 0; tries < 8 && !d; tries++) { const q = randTool(def, type, rnd, ev.trails); if (fits(def, q)) d = q; }
-    if (!d) continue; layout.push(d); ev = evalLayout(def, layout, goal);
-  }
-  return { layout, ev };
-}
-function mutate(def, layout, rnd, trails) {
-  const L = layout.map(d => d.slice()); if (!L.length) return L;
-  const i = Math.floor(rnd() * L.length), d = L[i], u = rnd(); let q;
-  if (u < 0.45) q = g.toolFit(def, d[0], d[1] + Math.round((rnd() - 0.5) * 8) * 0.01, d[2] + Math.round((rnd() - 0.5) * 8) * 0.01, d[3]);
-  else if (u < 0.7) q = g.toolFit(def, d[0], d[1], d[2], d[3] + Math.round((rnd() - 0.5) * 8) * 5);
-  else if (u < 0.85) q = g.toolFit(def, d[0], d[1] + Math.round((rnd() - 0.5) * 4) * 0.01, d[2] + Math.round((rnd() - 0.5) * 4) * 0.01, d[3] + Math.round((rnd() - 0.5) * 4) * 5);
-  else q = randTool(def, d[0], rnd, trails);
-  if (fits(def, q)) L[i] = q;
+function count(L, type) { let n = 0; for (const d of L) if (d[0] === type) n++; return n; }
+// One change to a layout. free[s]: may screen s be touched at all; room[s]: how many tools screen s may hold
+function mutate(o, J, lay, rnd, trails, opt) {
+  const L = copy(lay), free = opt.free, room = opt.room;
+  // which screen: the new one most often, then the one above it, then further up
+  const ws = []; let tot = 0;
+  for (let s = 0; s < J; s++) { const w = !free[s] ? 0 : s === J - 1 ? 5 : s === J - 2 ? 3 : 1; ws.push(w); tot += w; }
+  if (!tot) return L;
+  let u = rnd() * tot, s = 0; while (s < J - 1 && (u -= ws[s]) >= 0) s++;
+  while (!free[s]) s = (s + 1) % J;
+  const def = o.stretches[s], T = L[s], v = rnd();
+  const types = Object.keys(def.tools).filter(t => count(T, t) < def.tools[t]);
+  if ((v < 0.12 || !T.length) && T.length < room[s] && types.length) { const q = randTool(def, s, types[Math.floor(rnd() * types.length)], rnd, trails); if (fits(def, q)) T.push(q); return L; }
+  if (!T.length) return L;
+  const i = Math.floor(rnd() * T.length), d = T[i]; let q;
+  if (v < 0.17 && opt.drop) { T.splice(i, 1); return L; }
+  if (v < 0.24) { const other = Object.keys(def.tools).filter(t => t !== d[0] && count(T, t) < def.tools[t]); if (other.length) { q = g.toolFit(def, other[Math.floor(rnd() * other.length)], d[1], d[2], d[3]); if (fits(def, q)) T[i] = q; return L; } }
+  if (v < 0.55) q = g.toolFit(def, d[0], d[1] + Math.round((rnd() - 0.5) * 8) * 0.01, d[2] + Math.round((rnd() - 0.5) * 8) * 0.01, d[3]);
+  else if (v < 0.75) q = g.toolFit(def, d[0], d[1], d[2], d[3] + Math.round((rnd() - 0.5) * 8) * 5);
+  else if (v < 0.87) q = g.toolFit(def, d[0], d[1] + Math.round((rnd() - 0.5) * 4) * 0.01, d[2] + Math.round((rnd() - 0.5) * 4) * 0.01, d[3] + Math.round((rnd() - 0.5) * 4) * 5);
+  else q = randTool(def, s, d[0], rnd, trails);
+  if (fits(def, q)) T[i] = q;
   return L;
 }
-const key = L => JSON.stringify(L.slice().sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1] || a[2] - b[2]));
-// opts: { tools, k, n, goal: 'ok' | 'four' | 'wish', seed: layout, rseed, want }
-function search(def, opts) {
-  const tools = opts.tools || def.tools, rnd = g.mulberry32(opts.rseed || 1), goal = opts.goal || 'ok', n = opts.n || 2000, want = opts.want || 6;
-  let kmax = 0; for (const t in tools) kmax += tools[t]; const k = Math.min(opts.k != null ? opts.k : kmax, kmax);
-  const pool = [], seen = new Set(), sols = [];
-  const add = (layout, ev) => { const id = key(layout); if (seen.has(id)) return; seen.add(id); if (ev.pen === 0) sols.push({ layout, ev }); pool.push({ layout, ev }); pool.sort((a, b) => a.ev.pen - b.ev.pen); if (pool.length > 14) pool.length = 14; };
-  if (opts.seed) add(opts.seed.map(d => g.toolFit(def, d[0], d[1], d[2], d[3])), evalLayout(def, opts.seed, goal));
-  let runs = 0;
+const key = L => JSON.stringify(L.map(T => T.slice().sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1] || a[2] - b[2] || a[3] - b[3])));
+// how many tools on screens above the last are not where base has them
+function changes(lay, base, J) { let n = 0; for (let s = 0; s < J - 1; s++) { const B = base[s] || []; for (const d of lay[s]) if (!B.some(b => sameTool(b, d))) n++; for (const b of B) if (!lay[s].some(d => sameTool(b, d))) n += 0.5; } return n; }      // a piece taken away counts for half
+// opts: { base: layout to start from, free: [bool per screen], room: [max tools per screen], n, want, goal, rseed, drop }
+function search(o, J, opts) {
+  const rnd = g.mulberry32(opts.rseed || 1), goal = opts.goal || null, n = opts.n || 2000, want = opts.want || 6;
+  const free = opts.free || o.stretches.slice(0, J).map(() => true);
+  const room = opts.room || o.stretches.slice(0, J).map((d, s) => { let k = 0; for (const t in d.tools) k += d.tools[t]; return s < J - 1 ? Math.min(k, d.par) : k; });
+  const base = copy(opts.base); while (base.length < J) base.push([]);
+  const pool = [], seen = new Set(), sols = [], mo = { free, room, drop: !!opts.drop };
+  const add = (lay, ev) => { const id = key(lay); if (seen.has(id)) return; seen.add(id); if (ev.pen === 0) sols.push({ lay, ev }); pool.push({ lay, ev }); pool.sort((a, b) => a.ev.pen - b.ev.pen); if (pool.length > 16) pool.length = 16; };
+  add(base, evalChain(o, J, base, goal));
+  let runs = 1;
   for (let it = 0; it < n && sols.length < want; it++) {
-    if (!pool.length || rnd() < (opts.seed ? 0.1 : 0.4)) { const c = construct(def, tools, k, rnd, goal); runs += k + 1; add(c.layout, c.ev); }
-    else { const p = pool[Math.floor(rnd() * rnd() * pool.length)], L = mutate(def, p.layout, rnd, p.ev.trails); const ev = evalLayout(def, L, goal); runs++; add(L, ev); }
+    const p = rnd() < 0.08 ? pool[pool.length - 1] : pool[Math.floor(rnd() * rnd() * pool.length)];
+    let L = mutate(o, J, p.lay, rnd, p.ev.trails, mo); if (rnd() < 0.25) L = mutate(o, J, L, rnd, p.ev.trails, mo);
+    if (seen.has(key(L))) continue;
+    add(L, evalChain(o, J, L, goal)); runs++;
   }
   return { sols, best: pool[0] || null, runs };
 }
+// the tools that matter when judging how forgiving a layout is: [screen, index] of those not in base (all, if no base)
+function moved(lay, base) { const out = []; lay.forEach((T, s) => T.forEach((d, i) => { if (!base || !(base[s] || []).some(b => sameTool(b, d))) out.push([s, i]); })); return out; }
 // how many of a layout's nearest neighbours (one tool one notch over, or one notch round) still work: 1 is rock solid
-function sturdy(def, layout, goal) {
+function sturdy(o, J, lay, goal, which) {
   let ok = 0, n = 0;
-  layout.forEach((d, i) => {
-    const moves = [[0.01, 0, 0], [-0.01, 0, 0], [0, 0.01, 0], [0, -0.01, 0]]; if (TOOL[d[0]].turn) moves.push([0, 0, 5], [0, 0, -5]);
+  for (const [s, i] of which || moved(lay)) {
+    const d = lay[s][i], def = o.stretches[s], moves = [[0.01, 0, 0], [-0.01, 0, 0], [0, 0.01, 0], [0, -0.01, 0]]; if (TOOL[d[0]].turn) moves.push([0, 0, 5], [0, 0, -5]);
     for (const m of moves) {
-      const q = g.toolFit(def, d[0], d[1] + m[0], d[2] + m[1], d[3] + m[2]); if (q[1] === d[1] && q[2] === d[2] && q[3] === d[3]) continue;
-      const L = layout.map(x => x.slice()); L[i] = q; n++; const ev = evalLayout(def, L, goal); if (ev.pen === 0) ok++;
+      const q = g.toolFit(def, d[0], d[1] + m[0], d[2] + m[1], d[3] + m[2]); if (sameTool(q, d)) continue;
+      const L = copy(lay); L[s][i] = q; n++; if (evalChain(o, J, L, goal).pen === 0) ok++;
     }
-  });
+  }
   return n ? ok / n : 1;
 }
 // the same layout with the fruit let go a hair to one side: a layout that only works to the last decimal place fails this
-function jitter(def, layout, goal) {
-  const save = d => d.x; let ok = true; const all = def.drops.concat(def.lucky || []), xs = all.map(save);
-  for (const dx of [1e-7, -1e-7, 1e-5, -1e-5, 0.0004, -0.0004]) { all.forEach((d, i) => { d.x = xs[i] + dx; }); const ev = evalLayout(def, layout, goal); if (ev.pen !== 0) ok = false; }
-  all.forEach((d, i) => { d.x = xs[i]; });
+function jitter(o, J, lay, goal) {
+  const xs = o.drops.map(d => d.x); let ok = true;
+  for (const dx of [1e-7, -1e-7, 1e-5, -1e-5, 0.0004, -0.0004]) { o.drops.forEach((d, i) => { d.x = xs[i] + dx; }); if (evalChain(o, J, lay, goal).pen !== 0) ok = false; }
+  o.drops.forEach((d, i) => { d.x = xs[i]; });
   return ok;
 }
-
-// how forgiving a layout is: the share of nudged copies (every tool up to 2 cm and 5 degrees off) that still work
-function wide(def, layout, goal, n, seed) {
-  const rnd = g.mulberry32(seed || 7); let ok = 0;
-  for (let i = 0; i < n; i++) { const L = layout.map(d => g.toolFit(def, d[0], d[1] + Math.round((rnd() - 0.5) * 4) * 0.01, d[2] + Math.round((rnd() - 0.5) * 4) * 0.01, d[3] + (TOOL[d[0]].turn ? Math.round((rnd() - 0.5) * 2) * 5 : 0))); if (fitsAll(def, L) && evalLayout(def, L, goal).pen === 0) ok++; }
+// how forgiving a layout is: the share of nudged copies (each tool that matters up to 2 cm and 5 degrees off) that still work
+function wide(o, J, lay, goal, n, seed, which) {
+  const rnd = g.mulberry32(seed || 7); let ok = 0; which = which || moved(lay);
+  for (let k = 0; k < n; k++) {
+    const L = copy(lay);
+    for (const [s, i] of which) { const d = L[s][i]; L[s][i] = g.toolFit(o.stretches[s], d[0], d[1] + Math.round((rnd() - 0.5) * 4) * 0.01, d[2] + Math.round((rnd() - 0.5) * 4) * 0.01, d[3] + (TOOL[d[0]].turn ? Math.round((rnd() - 0.5) * 2) * 5 : 0)); }
+    if (fitsAll(o, L) && evalChain(o, J, L, goal).pen === 0) ok++;
+  }
   return ok / n;
 }
-function fitsAll(def, L) { for (const d of L) if (!fits(def, d)) return false; return true; }
-// walk a working layout towards the middle of the region where it works
-function polish(def, layout, goal, iters, rseed) {
-  const rnd = g.mulberry32(rseed || 5); const score = L => wide(def, L, goal, 24, 7) + 0.5 * sturdy(def, L, goal);
-  let best = layout.map(d => d.slice()), bs = score(best);
+// walk a working layout towards the middle of the region where it works, moving only the tools that matter
+function polish(o, J, lay, goal, iters, rseed, base) {
+  const rnd = g.mulberry32(rseed || 5), score = L => { const w = moved(L, base); return wide(o, J, L, goal, 24, 7, w) + 0.5 * sturdy(o, J, L, goal, w); };
+  let best = copy(lay), bs = score(best);
   for (let it = 0; it < (iters || 40) && bs < 1.45; it++) {
-    const L = best.map(d => d.slice()), i = Math.floor(rnd() * L.length), d = L[i], u = rnd();
+    const w = moved(best, base); if (!w.length) break;
+    const L = copy(best), [s, i] = w[Math.floor(rnd() * w.length)], d = L[s][i], def = o.stretches[s], u = rnd();
     const q = u < 0.6 ? g.toolFit(def, d[0], d[1] + Math.round((rnd() - 0.5) * 6) * 0.01, d[2] + Math.round((rnd() - 0.5) * 6) * 0.01, d[3]) : g.toolFit(def, d[0], d[1], d[2], d[3] + (rnd() < 0.5 ? 5 : -5) * (1 + Math.floor(rnd() * 2)));
-    if (!fits(def, q)) continue; L[i] = q;
-    if (evalLayout(def, L, goal).pen !== 0) continue;
+    if (!fits(def, q)) continue; L[s][i] = q;
+    if (base && changes(L, base, J) > changes(best, base, J)) continue;
+    if (evalChain(o, J, L, goal).pen !== 0) continue;
     const sc = score(L); if (sc > bs) { best = L; bs = sc; }
   }
   return best;
 }
-function fmt(L) { return '[' + L.map(d => `['${d[0]}', ${d[1].toFixed(2)}, ${d[2].toFixed(2)}, ${d[3]}]`).join(', ') + ']'; }
-module.exports = { evalLayout, search, sturdy, jitter, fmt, key, wide, polish };
+// For as long as fn runs, stretch s wants what `want` says: { kind: gap number }. Used to ask "can this kind be got
+// out through that gap" of a stretch that is not the bottom one.
+function withWants(o, s, want, fn) {
+  const d = o.stretches[s], old = d.gates; d.gates = old.map((q, h) => Object.assign({}, q, { kinds: Object.keys(want).filter(k => want[k] === h) }));
+  try { return fn(); } finally { d.gates = old; }
+}
+const fmt1 = T => '[' + T.map(d => `['${d[0]}', ${d[1].toFixed(2)}, ${d[2].toFixed(2)}, ${d[3]}]`).join(', ') + ']';
+function fmt(L) { return '[' + L.map(fmt1).join(', ') + ']'; }
+module.exports = { withWants, evalChain, search, sturdy, jitter, fmt, key, wide, polish, changes, moved, copy, sameTool, fitsAll };

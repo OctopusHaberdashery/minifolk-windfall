@@ -1,10 +1,11 @@
 // Minifolk Windfall — the picture. The hill is one tall column of stretches; the screen is a window on it that
-// scrolls. What never moves on a stretch (grass, posts, pipes, fixed beams) is painted once onto a tile; what moves is
-// drawn over it every frame. The physics runs in fixed steps and fruit is drawn between its last two positions.
+// scrolls. What never moves on a stretch (grass, posts, fixed beams) is painted once onto a tile; what moves is drawn
+// over it every frame, an orchard at a time, because an orchard is one fall from its tree to its cooks. The physics
+// runs in fixed steps and fruit is drawn between its last two positions.
 'use strict';
 
 const V = { cv: null, g: null, w: 0, h: 0, dpr: 1, s: 0, ox: 0, oy: 0, ah: 0, land: false, ins: null, t: 0, mx: 0.045,
-  camY: 0, camV: 0, camTo: null, follow: null, tiles: new Map(), built: 0, idle: [], sky: null, skyKey: '' };
+  camY: 0, camV: 0, camTo: null, follow: null, tiles: new Map(), built: 0, next: null, sky: null, skyKey: '' };
 const FX = { p: [], flash: 0, sel: null, drag: null, purse: null };
 const HILL = { y: [], head: [], total: 0 };
 const wx = x => V.ox + x * V.s, wy = Y => V.oy + (Y - V.camY) * V.s;
@@ -23,6 +24,11 @@ function hillBottom() { const f = frontier(); return f < STRETCHES.length ? HILL
 function camClamp(y) { return Math.max(-0.04, Math.min(Math.max(-0.04, hillBottom() - viewH()), y)); }
 function camCentre(i) { return HILL.y[i] - (viewH() - BOARD.h) / 2; }
 function camGo(y, snap) { V.follow = null; if (snap) { V.camY = y; V.camTo = null; V.camV = 0; } else V.camTo = y; }
+// at the bench the window stays on the orchard being built
+function orchY(oi) { return HILL.y[ORCHARDS[oi].first]; }
+function buildClamp(y) { const top = orchY(B.oi) - Math.min(0.3, HILL.head[B.o.first]) - 0.04, bot = orchY(B.oi) + B.J * SH + 0.06 - viewH(); return Math.max(top, Math.min(Math.max(top, bot), y)); }
+function clampCam(y) { return G.mode === 'build' ? buildClamp(y) : camClamp(y); }
+function benchFocus() { return Math.max(0, Math.min(B.J - 1, Math.floor((V.camY + viewH() * 0.5 - orchY(B.oi)) / SH))); }
 
 const THEMES = {
   spring:  { sky: ['#9fd3ee', '#dff2f2'], grass: '#86c45c', grass2: '#7aba52', line: 'rgba(63,127,37,.26)', tuft: ['rgba(63,127,37,.55)', 'rgba(190,232,140,.6)'], flowers: ['#fbf3df', '#ffd76a', '#f6a8c0'], leaf: ['#3f7f25', '#5aa335', '#6fbd42'], far: ['#a9d68a', '#8cc86a'] },
@@ -46,23 +52,11 @@ function resizeView(ins) {
   if (Math.abs(s - V.s) > 0.01) { V.tiles.clear(); ART.spr = {}; }               // every picture is drawn for one size of screen
   V.s = s; V.ox = ins.l + (aw - BOARD.w * s) / 2; V.oy = ins.t; V.ah = ah;
   if (!HILL.y.length) layoutHill();
-  if (G.mode === 'build') V.camY = camCentre(B.i); else V.camY = camClamp(keep - viewH() / 2);
-  V.camTo = null; V.skyKey = '';
+  V.camY = clampCam(keep - viewH() / 2);
+  if (V.camTo != null) V.camTo = clampCam(V.camTo); V.skyKey = '';
 }
 
 // ---------------------------------------------------------------- tiles: everything on a stretch that never moves
-function pipeRuns(i) {
-  const def = STRETCHES[i], out = [], prev = i > 0 ? STRETCHES[i - 1] : null; if (def.tree) return out;
-  const seen = {};
-  const add = (d, gold) => {
-    const key = d.x + (gold ? 'g' : ''); if (seen[key]) { seen[key].r = Math.max(seen[key].r, PROD[d.k].r); return; }
-    let gx = d.x; if (prev) { const gt = prev.gates.find(q => !q.sell && q.kinds.indexOf(d.k) >= 0); if (gt) gx = (gt.x0 + gt.x1) / 2; }
-    out.push(seen[key] = { x: d.x, gx, r: PROD[d.k].r, gold });
-  };
-  for (const d of def.drops) add(d, false);
-  if (def.lucky) for (const d of def.lucky) add(d, true);
-  return out;
-}
 function tufts(g, r, n, x0, y0, w, h, s, lw, cols) {
   for (let k = 0; k < n; k++) {
     const x = x0 + r() * w, y = y0 + r() * h, q = s * (0.008 + r() * 0.008);
@@ -74,7 +68,7 @@ function buildTile(i) {
   const def = STRETCHES[i], th = themeOf(i), head = HILL.head[i], s = V.s, dpr = V.dpr, mx = V.mx, lw = pen();
   const c = newCanvas(Math.round((BOARD.w + 2 * mx) * s * dpr), Math.round((BOARD.h + head) * s * dpr)), g = c.getContext('2d');
   g.scale(dpr, dpr); g.translate(mx * s, head * s); g.lineJoin = g.lineCap = 'round';
-  const Wd = BOARD.w * s, Ht = BOARD.h * s, r = mulberry32(101 + i * 37);
+  const Wd = BOARD.w * s, Ht = BOARD.h * s, r = mulberry32(101 + i * 37), drops = ORCHARDS[def.o].drops;
   // the landing above an orchard's first stretch
   if (head) {
     const hh = head * s;
@@ -92,8 +86,12 @@ function buildTile(i) {
   for (let k = 0; k < 24; k++) { const x = r() * Wd, y = (0.05 + r() * 1.3) * s, q = s * 0.007, col = th.flowers[k % th.flowers.length]; for (let p = 0; p < 5; p++) { g.beginPath(); g.arc(x + Math.cos(p * 1.257) * q, y + Math.sin(p * 1.257) * q, q * 0.7, 0, TAU); g.fillStyle = col; g.fill(); } g.beginPath(); g.arc(x, y, q * 0.6, 0, TAU); g.fillStyle = '#f2c23a'; g.fill(); }
   // nettle patches
   def.zones.forEach((z, k) => drawNettles(g, z[0] * s, z[1] * s, (z[2] - z[0]) * s, (z[3] - z[1]) * s, s, lw, mulberry32(7 + i * 11 + k)));
-  // the pit along the bottom that the brambles grow out of
-  const pit = g.createLinearGradient(0, (BOARD.rim - 0.03) * s, 0, Ht); pit.addColorStop(0, 'rgba(70,46,26,0)'); pit.addColorStop(0.25, 'rgba(70,46,26,.85)'); pit.addColorStop(1, 'rgba(50,32,18,.95)'); g.fillStyle = pit; g.fillRect(0, (BOARD.rim - 0.03) * s, Wd, Ht);
+  // the bare earth along the bottom that the hedge grows out of; the gaps in it are trodden grass
+  const pit = g.createLinearGradient(0, (BOARD.rim - 0.03) * s, 0, Ht); pit.addColorStop(0, 'rgba(70,46,26,0)'); pit.addColorStop(0.25, 'rgba(70,46,26,.85)'); pit.addColorStop(1, 'rgba(50,32,18,.95)');
+  let hx = 0; const earth = (x0, x1) => { if (x1 > x0) { g.fillStyle = pit; g.fillRect(x0 * s, (BOARD.rim - 0.03) * s, (x1 - x0) * s, Ht); } };
+  for (const gt of def.gates) { earth(hx, gt.x0); hx = gt.x1; const way = g.createLinearGradient(gt.x0 * s, 0, gt.x1 * s, 0); way.addColorStop(0, 'rgba(40,60,20,.4)'); way.addColorStop(0.2, 'rgba(40,60,20,.1)'); way.addColorStop(0.8, 'rgba(40,60,20,.1)'); way.addColorStop(1, 'rgba(40,60,20,.4)'); g.fillStyle = way; g.fillRect(gt.x0 * s, (BOARD.rim - 0.01) * s, (gt.x1 - gt.x0) * s, Ht); }
+  earth(hx, BOARD.w);
+  for (const t of def.thorns) g.drawImage(thornSprite(Math.round((t.x1 - t.x0) * s * dpr), Math.round((t.y1 - t.y0) * s * dpr), 11 + i * 5 + Math.round(t.x0 * 100)), t.x0 * s, t.y0 * s, (t.x1 - t.x0) * s, (t.y1 - t.y0) * s);
   g.fillStyle = grainPattern(g); g.globalAlpha = 0.07; g.fillRect(0, 0, Wd, Ht); g.globalAlpha = 1;
   g.restore();
   // the frame: a post down each side
@@ -105,9 +103,9 @@ function buildTile(i) {
   }
   const shadow = on => { g.shadowColor = on ? 'rgba(40,25,10,.32)' : 'transparent'; g.shadowBlur = on ? s * 0.012 * dpr : 0; g.shadowOffsetY = on ? s * 0.006 * dpr : 0; };
   shadow(true);
-  // what comes in at the top: a tree's bough, or the pipes from the baskets above
+  // at the top of an orchard: the tree and its bough
   if (def.tree) {
-    const rr = mulberry32(31 + i * 7), xs = def.drops.map(d => d.x), b0 = Math.min.apply(null, xs), b1 = Math.max.apply(null, xs), by = BOARD.boughY * s, side = (b0 + b1) / 2 > 0.6 ? 0 : 1, tx = side ? Wd - s * 0.075 : s * 0.075;
+    const rr = mulberry32(31 + i * 7), xs = drops.map(d => d.x), b0 = Math.min.apply(null, xs), b1 = Math.max.apply(null, xs), by = BOARD.boughY * s, side = (b0 + b1) / 2 > 0.6 ? 0 : 1, tx = side ? Wd - s * 0.075 : s * 0.075;
     g.beginPath(); g.moveTo(tx - s * 0.05, by + s * 0.03); g.quadraticCurveTo(tx - s * 0.03, -head * s * 0.4, tx - s * 0.065, -head * s * 0.85); g.lineTo(tx + s * 0.065, -head * s * 0.85); g.quadraticCurveTo(tx + s * 0.03, -head * s * 0.4, tx + s * 0.05, by + s * 0.03); g.closePath(); g.fillStyle = '#8a5a32'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 1.2; g.stroke();
     drawBar(g, -s * 0.01, by + s * 0.004, Wd + s * 0.01, by - s * 0.004, s * 0.011, 'wood', lw);
     drawBar(g, (b0 - 0.05) * s, by, (b1 + 0.05) * s, by, s * 0.017, 'wood', lw);
@@ -115,14 +113,18 @@ function buildTile(i) {
     const top = -Math.min(head, 0.5) * s;
     for (let pass = 0; pass < 3; pass++) for (let k = 0; k < 22; k++) { const x = (-0.05 + rr() * 1.3) * s, q = s * (0.06 + rr() * 0.04), y = Math.min(top * (0.25 + rr() * 0.75) + pass * s * 0.03 + s * 0.035, by - q * 0.55); g.beginPath(); g.arc(x, y, q, 0, TAU); g.fillStyle = th.leaf[pass]; g.fill(); if (!pass) { g.strokeStyle = INK; g.lineWidth = lw; g.stroke(); } }
     for (let k = 0; k < 16; k++) { const x = (b0 - 0.08 + rr() * (b1 - b0 + 0.16)) * s, a = -Math.PI / 2 + (rr() - 0.5) * 1.6; LW = lw; leaf(g, x, by - s * 0.012, a, s * 0.045, s * 0.016, th.leaf[1 + k % 2], lw * 0.8); }
-    for (let k = 0; k < 9; k++) { const x = rr() * Wd, y = top * (0.3 + rr() * 0.6) + s * 0.03, kind = def.drops[k % def.drops.length].k, sp = produceSprite(kind, PROD[kind].r * s * 0.75 * dpr, false); g.drawImage(sp.c, x - sp.half / dpr, y - sp.half / dpr, sp.half * 2 / dpr, sp.half * 2 / dpr); }
+    for (let k = 0; k < 9; k++) { const x = rr() * Wd, y = top * (0.3 + rr() * 0.6) + s * 0.03, kind = drops[k % drops.length].k, sp = produceSprite(kind, PROD[kind].r * s * 0.75 * dpr, false); g.drawImage(sp.c, x - sp.half / dpr, y - sp.half / dpr, sp.half * 2 / dpr, sp.half * 2 / dpr); }
     shadow(true);
-  } else {
-    drawBar(g, -s * 0.03, 0, Wd + s * 0.03, 0, s * 0.016, 'wood', lw * 1.1);
-    for (const p of pipeRuns(i)) { const pr = Math.max(0.034, p.r * 1.12) * s, pts = [p.gx * s, -s * 0.02, p.gx * s, 0.05 * s]; if (Math.abs(p.gx - p.x) > 0.005) pts.push(p.x * s, 0.05 * s); pts.push(p.x * s, (BOARD.dropY - 0.05) * s); drawPipe(g, pts, pr, lw, p.gold); drawMouth(g, p.x * s, (BOARD.dropY - 0.05) * s, pr, lw, p.gold); }
   }
   if (def.wind) drawWindsock(g, def.wind, s, lw);
   // fixed things that never move
+  // the deep moss at the mouth of each chute: a cushion the fruit sinks through
+  for (const m of def.moss) {
+    const x0 = Math.min(m.lip - m.dir * 0.04, m.xe) * s, x1 = Math.max(m.lip - m.dir * 0.04, m.xe) * s, lipx = m.lip * s, top = (m.yl - 0.045) * s, bot = (m.yb + 0.012) * s;
+    const mg = g.createLinearGradient(0, top, 0, bot); mg.addColorStop(0, 'rgba(120,180,70,.0)'); mg.addColorStop(0.25, 'rgba(110,172,62,.75)'); mg.addColorStop(1, 'rgba(84,140,48,.85)');
+    g.fillStyle = mg; g.beginPath(); g.moveTo(x0, top); g.lineTo(x1, top); g.lineTo(x1, bot); g.lineTo(Math.min(lipx, m.xe * s), bot); g.lineTo(Math.max(lipx, m.xe * s), bot); g.lineTo(x0, bot); g.closePath(); g.fill();
+    for (let k = 0; k < 16; k++) { const hx = x0 + (x1 - x0) * hash2(k, 7, i + 3), hy = top + (bot - top) * (0.2 + 0.8 * hash2(k, 9, i + 5)); g.fillStyle = k % 3 ? 'rgba(140,200,74,.8)' : 'rgba(70,120,40,.6)'; g.beginPath(); g.arc(hx, hy, s * (0.006 + 0.006 * hash2(k, 3, i)), 0, TAU); g.fill(); }
+  }
   for (const p of def.fixed) {
     if (p.t === 'stake') drawStake(g, p.x * s, p.y * s, 0.012 * s, lw);
     else if (p.t === 'beam') drawBar(g, p.x1 * s, p.y1 * s, p.x2 * s, p.y2 * s, p.r * s, p.mat, lw);
@@ -131,10 +133,17 @@ function buildTile(i) {
   for (const x of def.posts) drawBar(g, x * s, (BOARD.rim - 0.012) * s, x * s, Ht, 0.011 * s, 'wicker', lw);
   shadow(false);
   // a tag with the stretch's number, and the orchard's name board on the landing
-  drawSign(g, (def.tree && def.drops[0].x < 0.3 ? BOARD.w - 0.1 : 0.1) * s, (def.tree ? 0.215 : 0.2) * s, 0.14 * s, 0.052 * s, def.label, null, lw, '#f6e7c0');
+  drawSign(g, signX(def) * s, signY(def) * s, 0.14 * s, 0.052 * s, def.label, null, lw, '#f6e7c0');
   if (head) { const o = ORCHARDS[def.o]; drawSign(g, Wd * 0.5, -head * s * (i === 0 ? 0.2 : 0.56), Math.min(Wd * 0.66, s * 0.8), s * 0.14, o.name, 'Orchard ' + (def.o + 1), lw * 1.1, '#f6e7c0'); }
   return c;
 }
+// the little tag with a stretch's number: out of the way of the tree, and of the fruit where it can be
+function signX(def) {
+  if (def.tree) return ORCHARDS[def.o].drops[0].x < 0.3 ? BOARD.w - 0.1 : 0.1;
+  for (const x of [0.6, 1.07, 0.13, 0.86, 0.34]) if (!def.spans.some(c => x + 0.085 > c[0] && x - 0.085 < c[1])) return x;      // clear of the chutes
+  return 0.6;
+}
+function signY(def) { return def.tree ? 0.215 : 0.05; }
 function drawWindsock(g, w, s, lw) {
   const x = (w > 0 ? 0.06 : BOARD.w - 0.06) * s, y = 0.3 * s, dir = w >= 0 ? 1 : -1, str = Math.min(1, Math.abs(w) / 8), L = s * 0.085, droop = (1 - str) * 1.2;
   line(g, x, y + s * 0.07, x, y - s * 0.012, INK, lw * 3); line(g, x, y + s * 0.07, x, y - s * 0.012, '#8a5a32', lw * 1.6);
@@ -245,49 +254,59 @@ function fruitAt(g, kind, gold, x, y, a, s, sq) {
   g.save(); g.translate(x, y); if (q > 0.005) g.scale(1 + q, 1 - q); if (a) g.rotate(a);
   g.drawImage(sp.c, -sp.half * k, -sp.half * k, sp.half * 2 * k, sp.half * 2 * k); g.restore();
 }
-// mode: 'hill' | 'build' (the stretch on the bench) | 'next' (the one waiting to be built)
-function drawStretch(g, i, run, mode) {
-  const def = STRETCHES[i], s = V.s, lw = pen(), dpr = V.dpr, alpha = run.alpha, W = run.W, st = S.st[def.id], Ht = BOARD.h * s;
-  for (const z of W.zones) if (z.type === 'water') drawWater(g, z, s, false);
-  for (const p of run.pieces) if (p.t !== 'stake' && p.t !== 'beam' && p.t !== 'water') drawPiece(g, p, s, lw, alpha);
-  if (mode !== 'next') for (const p of run.tools) { if (FX.drag && FX.drag === p.def) g.globalAlpha = 0.8; drawPiece(g, p, s, lw, alpha); g.globalAlpha = 1; }
+// One stretch of an orchard, with whatever is on it. The origin is the orchard's top left; s pixels to the metre.
+// run: the fall this stretch's moving parts are taken from; others: every fall whose fruit may be on it
+// mode: 'hill' | 'build' | 'next' (waiting to be built)
+function drawScreen(g, o, sn, run, others, mode) {
+  const def = o.stretches[sn], i = def.idx, s = V.s, lw = pen(), dpr = V.dpr, alpha = run.alpha, W = run.W, st = S.st[def.id], dy = sn * SH, bottom = sn === run.J - 1, OY = HILL.y[o.first];
+  for (const z of W.zones) if (z.type === 'water' && z.s === sn) drawWater(g, z, s, false);
+  for (const p of run.pieces) if (p.s === sn && p.t !== 'stake' && p.t !== 'beam' && p.t !== 'water') drawPiece(g, p, s, lw, alpha);
+  if (mode !== 'next') for (const p of run.tools) if (p.s === sn) { if (FX.drag && FX.drag === p.def) g.globalAlpha = 0.8; drawPiece(g, p, s, lw, alpha); g.globalAlpha = 1; }
   // clovers
-  def.wish.forEach((w, k) => { const sway = Math.sin(V.t * 1.7 + k * 2 + i) * 0.08 + (run.wish[k] ? Math.sin(V.t * 9) * 0.05 : 0); g.save(); g.translate(w[0] * s, w[1] * s); g.rotate(sway); drawClover(g, 0, 0, 0.021 * s, lw, 3, false, false); g.restore(); });
-  if (def.four && !(st && st.four)) { const bob = Math.sin(V.t * 2.2 + i) * 0.006; drawClover(g, def.four[0] * s, (def.four[1] + bob) * s, 0.027 * s, lw, 4, false, true); if (mode === 'build' && Math.random() < 0.05) fxAdd({ x: def.four[0] + (Math.random() - 0.5) * 0.06, y: HILL.y[i] + def.four[1] + (Math.random() - 0.5) * 0.06, vy: -0.05, max: 0.8, type: 'star', col: '#fff3a8', size: 0.008 }); }
-  // the golden hoop under a lucky pipe: its far half behind the fruit, its near half in front
-  if (def.lucky) for (const d of def.lucky) drawHoop(g, d.x * s, (BOARD.dropY + 0.06) * s, Math.max(0.05, PROD[d.k].r * 1.45) * s, lw, V.t, false);
-  if (mode === 'build') drawTrails(g, s, lw);
-  for (const f of run.fruits) {
+  def.wish.forEach((w, k) => { const sway = Math.sin(V.t * 1.7 + k * 2 + i) * 0.08 + (run.wish[sn][k] ? Math.sin(V.t * 9) * 0.05 : 0); g.save(); g.translate(w[0] * s, (dy + w[1]) * s); g.rotate(sway); drawClover(g, 0, 0, 0.021 * s, lw, 3, false, false); g.restore(); });
+  if (def.four && !(st && st.four)) { const bob = Math.sin(V.t * 2.2 + i) * 0.006; drawClover(g, def.four[0] * s, (dy + def.four[1] + bob) * s, 0.027 * s, lw, 4, false, true); if (mode === 'build' && Math.random() < 0.05) fxAdd({ x: def.four[0] + (Math.random() - 0.5) * 0.06, y: OY + dy + def.four[1] + (Math.random() - 0.5) * 0.06, vy: -0.05, max: 0.8, type: 'star', col: '#fff3a8', size: 0.008 }); }
+  for (const r of others) for (const f of r.fruits) {
     const P = PROD[f.kind];
     if (f.st === 0) {
-      if (def.tree) line(g, f.x * s, BOARD.boughY * s, f.x * s, BOARD.dropY * s - P.r * s * 0.8, '#5a7a2a', lw);
+      if (sn > 0) continue;
+      line(g, f.x * s, BOARD.boughY * s, f.x * s, BOARD.dropY * s - P.r * s * 0.8, '#5a7a2a', lw);
       fruitAt(g, f.kind, f.gold, f.x * s, BOARD.dropY * s, Math.sin(V.t * 3 + f.x * 9) * 0.03, s, 0);
-    } else if (f.st === 1) {
-      const b = f.b, a = b.pa + (b.a - b.pa) * alpha; let x = b.px + (b.x - b.px) * alpha, y = b.py + (b.y - b.py) * alpha;
+    } else if (f.st === 1 && f.s === sn) {
+      const b = f.b, al = r.alpha, a = b.pa + (b.a - b.pa) * al; let x = b.px + (b.x - b.px) * al, y = b.py + (b.y - b.py) * al;
       if (b.off) { x += Math.sin(a) * b.off; y -= Math.cos(a) * b.off; }
       fruitAt(g, f.kind, f.gold, x * s, y * s, a, s, f.sq);
-      if (f.gold && Math.random() < 0.1) fxAdd({ x: x + (Math.random() - 0.5) * P.r * 2, y: HILL.y[i] + y + (Math.random() - 0.5) * P.r * 2, vy: -0.03, max: 0.5, type: 'star', col: '#fff3a8', size: 0.007 });
+      if (f.gold && Math.random() < 0.1) fxAdd({ x: x + (Math.random() - 0.5) * P.r * 2, y: OY + y + (Math.random() - 0.5) * P.r * 2, vy: -0.03, max: 0.5, type: 'star', col: '#fff3a8', size: 0.007 });
     }
   }
-  if (def.lucky) for (const d of def.lucky) drawHoop(g, d.x * s, (BOARD.dropY + 0.06) * s, Math.max(0.05, PROD[d.k].r * 1.45) * s, lw, V.t, true);
-  for (const z of W.zones) if (z.type === 'water') drawWater(g, z, s, true);
-  // along the bottom: brambles wherever there is no basket, and the baskets in front of what drops into them
-  const rim = BOARD.rim * s, bh = Ht - rim; let x = 0;
+  for (const z of W.zones) if (z.type === 'water' && z.s === sn) drawWater(g, z, s, true);
+  // along the bottom: hedge wherever there is no gap. In a gap, a basket if this is as far as the orchard goes, thorns
+  // if they have grown up from below, and otherwise nothing at all: the fruit drops through
+  const rim = (dy + BOARD.rim) * s, bh = (SH - BOARD.rim) * s, below = !bottom && sn + 1 < o.count ? o.stretches[sn + 1] : null; let x = 0;
   const bramble = (x0, x1) => { if (x1 - x0 < 0.02) return; const w = (x1 - x0) * s, sp = brambleSprite(Math.round(w * dpr), Math.round((bh + s * 0.05) * dpr), 5 + Math.round(x0 * 100) + i * 13); g.drawImage(sp, x0 * s, rim - s * 0.05, w, bh + s * 0.05); };
   def.gates.forEach((gt, k) => {
     bramble(x, gt.x0); x = gt.x1;
-    const x0 = gt.x0 * s + s * 0.014, w = (gt.x1 - gt.x0) * s - s * 0.028, sp = basketSprite(w, bh * 0.98, gt.sell ? 'want' : 'plain', lw), pop = run.pop[k] || 0, kx = 1 + pop * 0.06, cx = x0 + w / 2;
+    const x0 = gt.x0 * s + s * 0.014, w = (gt.x1 - gt.x0) * s - s * 0.028, cx = x0 + w / 2;
+    if (!bottom) {
+      if (below && below.plugs.indexOf(k) >= 0) { const sp = thornSprite(Math.round(w * dpr), Math.round(bh * dpr), 3 + i * 7 + k); g.drawImage(sp, x0, rim + bh * 0.04, w, bh * 1.0); }
+      else if (mode === 'build') { const q = ((V.t * 0.7 + k * 0.3) % 1), ay = rim + bh * (0.15 + q * 0.6), aw = s * 0.03; g.globalAlpha = 0.5 * Math.sin(q * Math.PI); g.beginPath(); g.moveTo(cx - aw, ay); g.lineTo(cx, ay + aw * 0.8); g.lineTo(cx + aw, ay); g.strokeStyle = '#fff6dc'; g.lineWidth = lw * 2; g.stroke(); g.globalAlpha = 1; }
+      return;
+    }
+    if (!gt.kinds.length) {            // a gap with no basket under it: a drop into the dark
+      const pg = g.createLinearGradient(0, rim, 0, rim + bh); pg.addColorStop(0, 'rgba(40,26,16,.25)'); pg.addColorStop(0.5, 'rgba(30,20,12,.85)'); pg.addColorStop(1, 'rgba(20,12,8,.95)'); g.fillStyle = pg; g.fillRect(gt.x0 * s + s * 0.011, rim, (gt.x1 - gt.x0) * s - s * 0.022, bh);
+      return;
+    }
+    const sp = basketSprite(w, bh * 0.98, gt.sell ? 'want' : 'plain', lw), pop = run.pop[k] || 0, kx = 1 + pop * 0.06;
     g.save(); g.translate(cx, rim); g.scale(kx, 2 - kx); g.drawImage(sp, -w / 2 - sp.pad, -sp.pad, sp.width / dpr, sp.height / dpr); g.restore();
     const n = gt.kinds.length, isz = Math.min(bh * 0.7, w * 0.8 / n);
     gt.kinds.forEach((kd, q) => { const ic = produceIcon(kd, Math.round(isz * dpr)); g.drawImage(ic, cx + (q - (n - 1) / 2) * isz * 0.92 - isz / 2, rim + bh * 0.2 - pop * 3, isz, isz); });
     if (gt.sell) { const ci = uiIcon('coin', Math.round(isz * 0.5 * dpr)); g.drawImage(ci, x0 + w - isz * 0.42, rim + bh * 0.55, isz * 0.5, isz * 0.5); }
   });
   bramble(x, BOARD.w);
-  if (mode === 'hill' && st) { const sx = (def.tree && def.drops[0].x < 0.3 ? BOARD.w - 0.1 : 0.1) * s, sy = (def.tree ? 0.215 : 0.2) * s + s * 0.055, q = s * 0.019; drawRosette(g, sx - q * 2.3, sy, q, 'solved', true, lw * 0.8); if (def.four) drawRosette(g, sx, sy, q, 'four', !!st.four, lw * 0.8); drawRosette(g, sx + (def.four ? q * 2.3 : 0), sy, q, 'thrift', !!st.thrift, lw * 0.8); }
+  if (mode === 'hill' && st) { const sx = signX(def) * s, sy = (dy + signY(def)) * s + s * 0.055, q = s * 0.019; drawRosette(g, sx - q * 2.3, sy, q, 'solved', true, lw * 0.8); if (def.four) drawRosette(g, sx, sy, q, 'four', !!st.four, lw * 0.8); drawRosette(g, sx + (def.four ? q * 2.3 : 0), sy, q, 'thrift', !!st.thrift, lw * 0.8); }
   // who is here: the Shaker up the tree, the cooks at the foot of an orchard
   const fk = s * 0.036;
-  if (def.tree) { const d0 = def.drops[0], side = d0.x > 0.6 ? -1 : 1, sh = i === 0 ? H.shake : 0, busy = mode !== 'next' && run.fruits.some(f => f.st === 0) && !run.done ? 0.5 + 0.5 * Math.sin(V.t * 16) : 0, up = mode === 'build' && B.phase !== 'run' ? 0 : Math.max(sh, busy); drawMinifolk(g, (d0.x + side * 0.085) * s, BOARD.boughY * s - s * 0.012, fk, { head: def.drops[0].k, body: '#4f7fb8', sit: true, arms: 0.25 + up * 0.75, bob: -up * fk * 0.25, t: V.t + i }); }
-  def.gates.forEach((gt, k) => { if (!gt.sell) return; const o = ORCHARDS[def.o], left = gt.x0 > 0.14, cx = left ? gt.x0 - 0.06 : gt.x1 + 0.06, pop = run.pop[k] || 0; drawMinifolk(g, cx * s, Ht - s * 0.012, fk * 0.95, { head: o.cook[0], body: o.cook[1], arms: 0.15 + pop * 0.85, bob: -pop * fk * 0.5, t: V.t + k }); });
+  if (sn === 0) { const d0 = o.drops[0], side = d0.x > 0.6 ? -1 : 1, sh = o.idx === 0 ? H.shake : 0; let busy = 0; if (mode !== 'next') for (const r of others) if (!r.done && r.fruits.some(f => f.st === 0)) busy = 0.5 + 0.5 * Math.sin(V.t * 16); const up = mode === 'build' && B.phase !== 'run' ? 0 : Math.max(sh, busy); drawMinifolk(g, (d0.x + side * 0.085) * s, BOARD.boughY * s - s * 0.012, fk, { head: d0.k, body: '#4f7fb8', sit: true, arms: 0.25 + up * 0.75, bob: -up * fk * 0.25, t: V.t + i }); }
+  if (bottom) def.gates.forEach((gt, k) => { if (!gt.sell || !gt.kinds.length) return; const left = gt.x0 > 0.14, cx = left ? gt.x0 - 0.06 : gt.x1 + 0.06, pop = run.pop[k] || 0; drawMinifolk(g, cx * s, (dy + SH) * s - s * 0.012, fk * 0.95, { head: o.cook[0], body: o.cook[1], arms: 0.15 + pop * 0.85, bob: -pop * fk * 0.5, t: V.t + k }); });
 }
 function drawTrails(g, s, lw) {
   const one = (T, old) => {
@@ -297,7 +316,7 @@ function drawTrails(g, s, lw) {
       g.setLineDash([lw * 1.2, lw * 4.2]); g.lineCap = 'round';
       g.globalAlpha = old ? 0.25 : 0.9; g.strokeStyle = INK; g.lineWidth = lw * 3.4; g.stroke();
       g.strokeStyle = old ? '#fff6dc' : shade(PROD[t.kind].col, 0.45); g.lineWidth = lw * 2; g.stroke(); g.setLineDash([]);
-      if (!old && !t.ok && t.why !== 'stop') { const x = t.x * s, y = Math.min(t.y, BOARD.rim - 0.02) * s, q = s * 0.022; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q * 1.5, 0, TAU); g.fillStyle = '#d8463a'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 1.2; g.stroke(); g.beginPath(); g.moveTo(x - q * 0.6, y - q * 0.6); g.lineTo(x + q * 0.6, y + q * 0.6); g.moveTo(x + q * 0.6, y - q * 0.6); g.lineTo(x - q * 0.6, y + q * 0.6); g.strokeStyle = '#fff6dc'; g.lineWidth = lw * 1.8; g.stroke(); }
+      if (!old && !t.ok && t.why !== 'stop') { const x = t.x * s, y = t.y * s, q = s * 0.022; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q * 1.5, 0, TAU); g.fillStyle = '#d8463a'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 1.2; g.stroke(); g.beginPath(); g.moveTo(x - q * 0.6, y - q * 0.6); g.lineTo(x + q * 0.6, y + q * 0.6); g.moveTo(x + q * 0.6, y - q * 0.6); g.lineTo(x - q * 0.6, y + q * 0.6); g.strokeStyle = '#fff6dc'; g.lineWidth = lw * 1.8; g.stroke(); }
     }
     g.globalAlpha = 1;
   };
@@ -310,19 +329,26 @@ function drawTrails(g, s, lw) {
 function turnKnob(d) { const T = TOOL[d[0]]; if (!T.turn) return null; const k = (T.kind === 'fan' ? 0.09 : T.len / 2 + 0.055), a = d[3] * DEG; return [d[1] + Math.cos(a) * k, d[2] + Math.sin(a) * k]; }
 function binKnob(d) { const k = turnKnob(d); return k ? [2 * d[1] - k[0], 2 * d[2] - k[1]] : [d[1] + 0.07, d[2] - 0.07]; }
 function drawBench(g, s, lw) {
-  const def = B.def;
   // hints: where a tool would go
   if (B.phase !== 'won') hintGhosts().forEach((h, k) => {
-    if (B.layout.some(d => d[0] === h[0] && d[1] === h[1] && d[2] === h[2] && d[3] === h[3])) return;
-    g.save(); g.setLineDash([lw * 3, lw * 2.5]); g.lineDashOffset = -V.t * 12; toolOutline(g, h[0], h[1] * s, h[2] * s, h[3] * DEG, s);
+    const there = h[0] < B.J && B.lay[h[0]].some(d => d[0] === h[1] && d[1] === h[2] && d[2] === h[3] && d[3] === h[4]);
+    if (h[5]) {       // a piece to take away: ringed in red for as long as it is still standing there
+      if (!there) return;
+      const cx = h[2] * s, cy = (h[0] * SH + h[3]) * s, rr = s * 0.05 * (1 + 0.08 * Math.sin(V.t * 5));
+      g.save(); g.strokeStyle = '#fff6dc'; g.lineWidth = lw * 3.4; g.beginPath(); g.arc(cx, cy, rr, 0, TAU); g.moveTo(cx - rr * 0.7, cy - rr * 0.7); g.lineTo(cx + rr * 0.7, cy + rr * 0.7); g.stroke();
+      g.strokeStyle = '#d8463a'; g.lineWidth = lw * 1.8; g.stroke(); g.restore(); return;
+    }
+    if (h[0] >= B.J || there) return;
+    g.save(); g.setLineDash([lw * 3, lw * 2.5]); g.lineDashOffset = -V.t * 12; toolOutline(g, h[1], h[2] * s, (h[0] * SH + h[3]) * s, h[4] * DEG, s);
     g.fillStyle = 'rgba(255,246,170,' + (0.3 + 0.15 * Math.sin(V.t * 4 + k)) + ')'; g.fill(); g.strokeStyle = '#fff6dc'; g.lineWidth = lw * 2.6; g.stroke(); g.strokeStyle = '#b8860b'; g.lineWidth = lw * 1.1; g.stroke(); g.restore();
   });
   // a tool standing in the nettles
-  for (const d of B.layout) if (inZone(def, d[1], d[2])) { g.beginPath(); g.arc(d[1] * s, d[2] * s, s * 0.03, 0, TAU); g.fillStyle = 'rgba(216,70,58,.5)'; g.fill(); g.strokeStyle = '#d8463a'; g.lineWidth = lw * 2; g.stroke(); }
-  const d = FX.sel; if (!d || B.phase !== 'edit' || B.layout.indexOf(d) < 0) return;
+  B.lay.forEach((T, sn) => { for (const d of T) if (inZone(B.o.stretches[sn], d[1], d[2])) { g.beginPath(); g.arc(d[1] * s, (sn * SH + d[2]) * s, s * 0.03, 0, TAU); g.fillStyle = 'rgba(216,70,58,.5)'; g.fill(); g.strokeStyle = '#d8463a'; g.lineWidth = lw * 2; g.stroke(); } });
+  const d = FX.sel, sn = d ? toolScreen(d) : -1; if (!d || B.phase !== 'edit' || sn < 0) return;
+  g.save(); g.translate(0, sn * SH * s);
   const T = TOOL[d[0]], rad = (T.kind === 'bar' || T.kind === 'seesaw' ? T.len / 2 + 0.02 : T.kind === 'pin' ? T.len + 0.015 : T.r + 0.018) * s;
   g.save(); g.setLineDash([6, 5]); g.lineDashOffset = -V.t * 14; g.beginPath(); g.arc(d[1] * s, d[2] * s, rad, 0, TAU); g.strokeStyle = 'rgba(255,246,220,.95)'; g.lineWidth = lw * 1.6; g.stroke(); g.restore();
-  if (FX.drag) return;
+  if (FX.drag) { g.restore(); return; }
   const k = turnKnob(d);
   if (k) {
     const x = k[0] * s, y = k[1] * s, r = Math.max(11, s * 0.03);
@@ -333,6 +359,7 @@ function drawBench(g, s, lw) {
   const b = binKnob(d), bx = b[0] * s, by = b[1] * s, br = Math.max(10, s * 0.027), q = br * 0.36;
   g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fillStyle = '#d8463a'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 1.3; g.stroke();
   g.beginPath(); g.moveTo(bx - q, by - q); g.lineTo(bx + q, by + q); g.moveTo(bx + q, by - q); g.lineTo(bx - q, by + q); g.strokeStyle = '#fff6dc'; g.lineWidth = lw * 1.8; g.stroke();
+  g.restore();
 }
 
 // ---------------------------------------------------------------- the sky behind everything
@@ -348,44 +375,82 @@ function drawSky(g) {
   g.drawImage(V.sky, 0, 0, V.cv.width, V.cv.height);
 }
 
+;(window.__stage = window.__stage || []).push('render.js loaded');
 // ---------------------------------------------------------------- a frame
+// where a fall has got to: its lowest fruit still going, in metres from the top of its orchard
+function runLead(run) {
+  let y = -1, vy = 0; for (const f of run.fruits) if (f.st === 1 && f.b.y > y) { y = f.b.y; vy = f.b.vy; }
+  if (y < 0) return run.fruits.some(f => f.st === 0) ? [0.3, 0] : null;
+  return [y, vy];
+}
 function camUpdate(dt) {
-  if (G.mode === 'build') { const to = camCentre(B.i); V.camY += (to - V.camY) * Math.min(1, dt * 9); if (Math.abs(to - V.camY) < 0.0015) V.camY = to; V.follow = null; V.camTo = null; V.camV = 0; return; }
+  if (G.mode === 'build') {
+    V.follow = null;
+    if (B.run && !B.free) { const L = runLead(B.run); if (L) { const to = buildClamp(orchY(B.oi) + L[0] + Math.max(-0.3, Math.min(0.5, L[1] * 0.12)) - viewH() * 0.5); V.camY += (to - V.camY) * Math.min(1, dt * 6); } V.camTo = null; V.camV = 0; }
+    else if (V.camTo != null) { const to = buildClamp(V.camTo); V.camY += (to - V.camY) * Math.min(1, dt * 7); if (Math.abs(to - V.camY) < 0.003) { V.camY = to; V.camTo = null; } }
+    else if (Math.abs(V.camV) > 0.001) { V.camY += V.camV * dt; V.camV *= Math.max(0, 1 - dt * 3.5); const c = buildClamp(V.camY); if (c !== V.camY) { V.camY = c; V.camV = 0; } }
+    else V.camY = buildClamp(V.camY);
+    B.focus = benchFocus();
+    return;
+  }
   if (V.follow) {
-    const tok = V.follow;
+    let tok = V.follow;
+    while (tok && tok.st === 'tail' && tok.next) tok = V.follow = tok.next;            // on into the next orchard with the batch
     if (H.tokens.indexOf(tok) < 0) V.follow = null;
     else {
-      const run = H.runs[tok.i]; let y = tok.st === 'pot' ? BOARD.h : 0.3, n = 0, sum = 0;
-      if (tok.st === 'run' && run) { for (const f of run.fruits) if (f.st === 1) { sum += f.b.y; n++; } if (n) y = sum / n; else if (run.fruits.some(f => f.st === 0)) y = 0.3; else y = BOARD.rim; }
-      const to = camClamp(HILL.y[tok.i] + y - viewH() * 0.45); V.camY += (to - V.camY) * Math.min(1, dt * 3.2);
+      const L = tok.run ? runLead(tok.run) : null, y = L ? L[0] + Math.max(-0.3, Math.min(0.5, L[1] * 0.12)) : tok.run ? tok.run.J * SH - 0.3 : 0.3;
+      const to = camClamp(orchY(tok.o) + y - viewH() * 0.5); V.camY += (to - V.camY) * Math.min(1, dt * 5);
     }
   } else if (V.camTo != null) { const to = camClamp(V.camTo); V.camY += (to - V.camY) * Math.min(1, dt * 5); if (Math.abs(to - V.camY) < 0.003) { V.camY = to; V.camTo = null; } }
   else if (Math.abs(V.camV) > 0.001) { V.camY += V.camV * dt; V.camV *= Math.max(0, 1 - dt * 3.5); const c = camClamp(V.camY); if (c !== V.camY) { V.camY = c; V.camV = 0; } }
+}
+// the fall a stretch on the hill is drawn from: the batch that came through last, or the orchard standing idle
+function screenRun(oi, sn) {
+  let best = null;
+  for (const t of H.tokens) if (t.o === oi && t.run && t.run.J > sn && t.run.occ[sn][0] >= 0 && (!best || t.run.step < best.step)) best = t.run;
+  return best || hillIdle(oi);
+}
+// the stretch waiting to be built, as it will stand under what is there now
+function nextRun(oi) {
+  const o = ORCHARDS[oi], J = Math.min(o.count, orBuilt(o) + 1), key = oi + ':' + J;
+  if (!V.next || V.next.key !== key) { const lay = orLive(o, J - 1); lay.push([]); V.next = { key, run: makeRun(o, J, lay) }; V.next.run.done = true; V.next.run.tail = 9; }
+  return V.next.run;
 }
 function render(dt) {
   const g = V.g, s = V.s, dpr = V.dpr, lw = pen();
   V.t += dt; V.built = 0; camUpdate(dt);
   g.setTransform(1, 0, 0, 1, 0, 0); drawSky(g);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.lineJoin = g.lineCap = 'round';
-  const bot = V.camY + (V.h - V.oy) / s + 0.05, yTop = V.camY - V.oy / s - 0.05, f = frontier(), build = G.mode === 'build';
-  let i0 = STRETCHES.length, i1 = -1;
+  const bot = V.camY + (V.h - V.oy) / s + 0.05, yTop = V.camY - V.oy / s - 0.05, f = frontier(), build = G.mode === 'build', px = wx(0);
+  const vis = []; let i0 = STRETCHES.length, i1 = -1;
   for (let i = 0; i < STRETCHES.length; i++) {
-    const y0 = HILL.y[i] - HILL.head[i], y1 = HILL.y[i] + BOARD.h; if (y1 < yTop || y0 > bot) continue;
-    if (i > f && !(build && i === B.i)) continue;
-    i0 = Math.min(i0, i); i1 = Math.max(i1, i);
-    const tile = tileFor(i), px = wx(0), py = wy(HILL.y[i]);
+    const def = STRETCHES[i], y0 = HILL.y[i] - HILL.head[i], y1 = HILL.y[i] + BOARD.h; if (y1 < yTop || y0 > bot) continue;
+    const mine = build && def.o === B.oi && def.n < B.J;
+    if (i > f && !mine) continue;
+    i0 = Math.min(i0, i); i1 = Math.max(i1, i); vis.push([i, mine]);
+    const tile = tileFor(i), py = wy(HILL.y[i]);
     if (tile) g.drawImage(tile, px - V.mx * s, py - HILL.head[i] * s, tile.width / dpr, tile.height / dpr);
     else { g.fillStyle = themeOf(i).grass; g.fillRect(px, py, BOARD.w * s, BOARD.h * s); }
-    const mine = build && i === B.i, run = mine ? (B.run || B.view) : i < f ? hillRun(i) : (V.idle[i] || (V.idle[i] = makeRun(STRETCHES[i], [], 0)));
-    g.save(); g.translate(px, py);
-    drawStretch(g, i, run, mine ? 'build' : i < f ? 'hill' : 'next');
-    if (mine) drawBench(g, s, lw);
-    g.restore();
+  }
+  if (build) { g.save(); g.translate(px, wy(orchY(B.oi))); drawTrails(g, s, lw); g.restore(); }
+  const falls = [];
+  for (const [i, mine] of vis) {
+    const def = STRETCHES[i], oi = def.o, o = ORCHARDS[oi], sn = def.n;
+    let run, mode, others;
+    if (mine) { run = B.run || B.view; mode = 'build'; others = [run]; }
+    else if (i < f) { run = screenRun(oi, sn); mode = 'hill'; if (!falls[oi]) { falls[oi] = []; if (!build) for (const t of H.tokens) if (t.o === oi && t.run) falls[oi].push(t.run); } others = falls[oi]; }
+    else { run = nextRun(oi); mode = 'next'; others = []; }
+    g.save(); g.translate(px, wy(HILL.y[o.first])); drawScreen(g, o, sn, run, others, mode); g.restore();
     if (!mine && (build || i >= f)) {            // not the business at hand: under a veil
-      const shut = STRETCHES[i].o >= S.orch;
+      const shut = def.o >= S.orch, py = wy(HILL.y[i]);
       g.fillStyle = build ? 'rgba(40,28,16,.5)' : shut ? 'rgba(40,56,36,.72)' : 'rgba(236,246,220,.35)'; g.fillRect(px - V.mx * s, py - (shut && !build ? 0 : HILL.head[i]) * s, (BOARD.w + 2 * V.mx) * s, (BOARD.h + HILL.head[i]) * s + 1);
-      if (!build) { const o = ORCHARDS[STRETCHES[i].o], bob = Math.sin(V.t * 3) * s * 0.008; drawSign(g, px + BOARD.w * s / 2, py + BOARD.h * s * 0.42 + bob, s * 0.74, s * 0.17, shut ? fmtCoins(o.cost) + ' coins' : 'Build ' + STRETCHES[i].label, shut ? 'to open ' + o.name : 'tap here: ' + STRETCHES[i].name, lw * 1.1, shut ? '#e8d8a8' : '#ffe48a'); }
+      if (!build) { const bob = Math.sin(V.t * 3) * s * 0.008; drawSign(g, px + BOARD.w * s / 2, py + BOARD.h * s * 0.42 + bob, s * 0.74, s * 0.17, shut ? fmtCoins(o.cost) + ' coins' : 'Build ' + def.label, shut ? 'to open ' + o.name : 'tap here: ' + def.name, lw * 1.1, shut ? '#e8d8a8' : '#ffe48a'); }
     }
+  }
+  if (build) {
+    g.save(); g.translate(px, wy(orchY(B.oi))); drawBench(g, s, lw); g.restore();
+    // which stretch the toolbox belongs to
+    if (B.J > 1 && B.phase === 'edit') { const y0 = wy(orchY(B.oi) + B.focus * SH), y1 = y0 + SH * s, bw = Math.max(3, s * 0.012); g.fillStyle = 'rgba(255,228,138,.9)'; g.fillRect(px - V.mx * s, Math.max(V.oy, y0), bw, Math.min(V.oy + V.ah, y1) - Math.max(V.oy, y0)); g.fillRect(px + (BOARD.w + V.mx) * s - bw, Math.max(V.oy, y0), bw, Math.min(V.oy + V.ah, y1) - Math.max(V.oy, y0)); }
   }
   H.view0 = i0; H.view1 = i1;
   // below the last stretch: the hill not yet cleared
@@ -398,17 +463,22 @@ function render(dt) {
   if (FX.flash > 0) { g.fillStyle = `rgba(255,246,200,${FX.flash * 0.35})`; g.fillRect(0, 0, V.w, V.h); }
   drawRail(g, lw);
 }
-// a strip down the side: the whole hill at a glance, with a dot for every batch on its way
+// a strip down the side: the whole hill at a glance (at the bench, the orchard being built), with a dot for every batch on its way
 function railRect() { const w = Math.max(7, Math.min(12, V.s * 0.028)), x = Math.min(V.w - V.ins.r - w - 3, wx(BOARD.w) + V.mx * V.s + 4); return [x, V.oy + 10, w, V.ah - 20]; }
+function railSpan() { return G.mode === 'build' ? [orchY(B.oi), orchY(B.oi) + B.J * SH] : [0, hillBottom()]; }
+function railOn() { return G.mode === 'build' ? B.J >= 2 : frontier() >= 2; }
 function drawRail(g, lw) {
-  if (G.mode !== 'hill') return; const f = frontier(); if (f < 2) return;
-  const [x, y, w, h] = railRect(), tot = hillBottom(), Y = v => y + v / tot * h;
+  if (!railOn()) return; const build = G.mode === 'build', f = frontier();
+  const [x, y, w, h] = railRect(), sp = railSpan(), tot = sp[1] - sp[0], Y = v => y + (v - sp[0]) / tot * h;
   g.beginPath(); rrect(g, x, y, w, h, w / 2); g.fillStyle = 'rgba(61,42,31,.35)'; g.fill();
   g.save(); g.beginPath(); rrect(g, x, y, w, h, w / 2); g.clip();
-  for (let i = 0; i < f; i++) { g.fillStyle = themeOf(i).grass; g.fillRect(x, Y(HILL.y[i] - HILL.head[i]), w, Math.max(1, Y(HILL.y[i] + BOARD.h) - Y(HILL.y[i] - HILL.head[i]) - 0.6)); }
+  const a = build ? B.o.first : 0, b = build ? B.o.first + B.J : f;
+  for (let i = a; i < b; i++) { const top = Y(HILL.y[i] - (build ? 0 : HILL.head[i])); g.fillStyle = themeOf(i).grass; g.fillRect(x, top, w, Math.max(1, Y(HILL.y[i] + BOARD.h) - top - (build ? 2 : 0.6))); }
   g.restore();
   g.beginPath(); rrect(g, x, y, w, h, w / 2); g.strokeStyle = INK; g.lineWidth = lw; g.stroke();
-  for (const t of H.tokens) { g.beginPath(); g.arc(x + w / 2, Y(HILL.y[t.i] + (t.st === 'pot' ? BOARD.h : 0.8)), w * 0.36, 0, TAU); g.fillStyle = t.wf ? GOLD : '#d8463a'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1; g.stroke(); }
-  g.beginPath(); rrect(g, x - 2, Y(Math.max(0, V.camY)), w + 4, Math.max(8, viewH() / tot * h), 3); g.strokeStyle = '#fff6dc'; g.lineWidth = 2; g.stroke();
+  const dot = (v, col) => { g.beginPath(); g.arc(x + w / 2, Y(v), w * 0.36, 0, TAU); g.fillStyle = col; g.fill(); g.strokeStyle = INK; g.lineWidth = 1; g.stroke(); };
+  if (build) { if (B.run) for (const fr of B.run.fruits) if (fr.st === 1) dot(sp[0] + fr.b.y, PROD[fr.kind].col); }
+  else for (const t of H.tokens) { const L = t.run ? runLead(t.run) : [0.2]; if (L) dot(orchY(t.o) + L[0], t.wf ? GOLD : '#d8463a'); }
+  g.beginPath(); rrect(g, x - 2, Y(Math.max(sp[0], V.camY)), w + 4, Math.max(8, viewH() / tot * h), 3); g.strokeStyle = '#fff6dc'; g.lineWidth = 2; g.stroke();
 }
 ;(window.__stage = window.__stage || []).push('render.js loaded');

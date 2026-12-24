@@ -1,22 +1,32 @@
-// node dev/run-bot.js [seconds per solve=150]   plays the whole game on paper, to tune what things cost.
-// The bot builds a stretch every so often (taking the thrifty ribbon half the time and the four-leaf two times in
-// five), buys the next orchard as soon as it can and spends what is left in the Shed. Income is the game's own
-// estimate (hillRate: batch worth, Windfalls included), held to the pace of the slowest stretch on the hill.
+// node dev/run-bot.js [seconds per stage=150]   plays the whole game on paper, to tune what things cost.
+// The bot builds a stage every so often with the answer on record (taking the four-leaf two times in five), buys the
+// next orchard as soon as it can and spends what is left in the Shed. Income is the game's own estimate (hillRate:
+// what a batch is worth, Windfalls included, at the pace the slowest orchard allows).
 'use strict';
 const g = require('./load');
 const SOLVE = +process.argv[2] || 150;
 g.newGame(1); const S = g.S;
-const secs = {}; for (const d of g.STRETCHES) { const r = g.testLayout(d, d.sol); secs[d.id] = r.steps / 480 / (d.lucky ? 2 : 1) + g.RULES.potWait; d._wn = r.wish.reduce((a, b) => a + b, 0) / (d.lucky ? 2 : 1); }
-const rate = () => { const f = g.frontier(); if (!f) return 0; let slow = 0; for (let i = 0; i < f; i++) slow = Math.max(slow, secs[g.STRETCHES[i].id]); return g.hillRate() * Math.max(g.shakeInterval(), 5) / Math.max(g.shakeInterval(), slow); };
 let t = 0, busy = 30, waitFrom = null, n = 0; const log = [];
 const fmt = s => (s / 60).toFixed(1) + ' min';
 while (g.frontier() < g.STRETCHES.length && t < 40 * 3600) {
-  t++; S.coins += rate();
-  const f = g.frontier(), def = g.STRETCHES[f];
-  if (def.o < S.orch) { busy--; if (busy <= 0) { const st = g.stState(def); st.solved = 1; st.tools = def.sol.map(q => q.slice()); st.wn = def._wn; n++; let c = g.solveReward(def); if (n % 2) { st.thrift = 1; c += Math.round(g.solveReward(def) * 0.5); } if (n % 5 < 2) st.four = 1; S.coins += c; busy = SOLVE; if (g.frontier() < g.STRETCHES.length && g.STRETCHES[g.frontier()].o >= S.orch) waitFrom = t; } }
-  else if (S.coins >= g.ORCHARDS[S.orch].cost) { const o = g.ORCHARDS[S.orch]; log.push(`${fmt(t).padStart(9)}  opened ${o.name.padEnd(18)} cost ${String(o.cost).padStart(9)}  waited ${fmt(t - waitFrom).padStart(9)}  rate ${rate().toFixed(1).padStart(8)}/s  luck ${g.luck()} shed ${g.UPG_ORDER.map(k => S.up[k] || 0).join('/')}`); g.buyOrchard(); busy = SOLVE; }
+  t++; S.coins += g.hillRate();
+  const f = g.frontier(), def = g.STRETCHES[f], o = g.ORCHARDS[def.o];
+  if (def.o < S.orch) {
+    busy--;
+    if (busy <= 0) {
+      const J = def.n + 1, r = g.testLayout(o, J, def.sol); if (!r.ok) throw new Error(def.label + ': the answer on record does not work');
+      let c = g.solveReward(def); n++;
+      for (let s = 0; s < J; s++) { const d = o.stretches[s], st = g.stState(d); st.tools = def.sol[s].map(q => q.slice()); st.wn = r.wish[s].reduce((a, b) => a + b, 0); if (s === J - 1) st.solved = 1; if (!st.thrift && st.tools.length <= d.par) { st.thrift = 1; c += Math.round(g.solveReward(d) * 0.5); } }
+      if (n % 5 < 2 && def.four) g.stState(def).four = 1;
+      S.coins += c; g.hillChanged(def.o); busy = SOLVE * (1 + def.n * 0.25); waitFrom = t;
+    }
+  } else if (S.coins >= g.ORCHARDS[S.orch].cost) {
+    const no = g.ORCHARDS[S.orch];
+    log.push(`${fmt(t).padStart(9)}  opened ${no.name.padEnd(18)} cost ${String(no.cost).padStart(10)}  waited ${fmt(t - waitFrom).padStart(9)}  rate ${g.hillRate().toFixed(1).padStart(9)}/s  pace ${g.hillPace().toFixed(1)}s  luck ${g.luck()}`);
+    g.buyOrchard(); busy = SOLVE;
+  }
   // the Shed: whatever is cheap next to the orchard being saved for
   const goal = S.orch < g.ORCHARDS.length ? g.ORCHARDS[S.orch].cost : 1e12, saving = def.o >= S.orch;
   for (const k of g.UPG_ORDER) if (g.canBuy(k) && g.upCost(k) < (saving ? 0.12 : 0.5) * goal && g.upCost(k) < S.coins * (saving ? 0.3 : 1)) g.buy(k);
 }
-console.log(log.join('\n')); console.log(`${fmt(t)}  hill finished. rate ${rate().toFixed(0)}/s, coins ${Math.round(S.coins)}, luck ${g.luck()}, ribbons ${g.ribbons()}, shed ${g.UPG_ORDER.map(k => S.up[k] || 0).join('/')}`);
+console.log(log.join('\n')); console.log(`${fmt(t)}  hill finished. rate ${g.hillRate().toFixed(0)}/s, pace ${g.hillPace().toFixed(1)}s, coins ${Math.round(S.coins)}, luck ${g.luck()}, ribbons ${g.ribbons()}, shed ${g.UPG_ORDER.map(k => S.up[k] || 0).join('/')}`);

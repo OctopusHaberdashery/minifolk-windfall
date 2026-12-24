@@ -225,6 +225,8 @@ function figureURL(head, body) { return iconURL('f-' + head + body, () => { cons
 
 // ---------------------------------------------------------------- more small pictures (32 units square)
 const ICONS = {
+  thorn(g) { const st = (x0, y0, cx, cy, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.strokeStyle = INK; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#7a3a5a'; g.lineWidth = 2.8; g.stroke(); }; st(5, 27, 10, 12, 26, 7); st(8, 6, 18, 14, 27, 26);
+    for (const q of [[9, 19, -2.4], [14, 12, -0.6], [21, 8, 1.2], [14, 11, 2.2], [20, 18, -0.9], [24, 23, 0.4]]) { g.beginPath(); g.moveTo(q[0] - 1.6, q[1]); g.lineTo(q[0] + Math.cos(q[2]) * 6, q[1] + Math.sin(q[2]) * 6); g.lineTo(q[0] + 1.6, q[1] + 1); g.closePath(); fs(g, '#f6e7c0', 1); } },
   stall(g) { g.beginPath(); rrect(g, 6, 15, 20, 12, 2); fs(g, '#c9a060'); for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(4 + i * 6, 8); g.lineTo(10 + i * 6, 8); g.lineTo(10 + i * 6, 13); g.quadraticCurveTo(7 + i * 6, 16.5, 4 + i * 6, 13); g.closePath(); fs(g, i % 2 ? PAPER : '#d8463a'); } ball(g, 12, 19, 3.2, 3.2, '#d8463a', 1); ball(g, 19.5, 19.5, 3, 3, '#f5a020', 1); },
   lamp(g) { line(g, 16, 3, 16, 7, INK, 2); g.beginPath(); rrect(g, 10, 7, 12, 3.5, 1.2); fs(g, '#8a5a32'); g.beginPath(); rrect(g, 9, 10.5, 14, 14, 3.5); fs(g, '#ffe48a'); g.beginPath(); g.arc(16, 18, 3.4, 0, TAU); g.fillStyle = '#fff8d0'; g.fill(); g.beginPath(); rrect(g, 10, 24.5, 12, 3.5, 1.2); fs(g, '#8a5a32'); },
   go(g) { g.beginPath(); g.moveTo(10, 6); g.lineTo(26, 16); g.lineTo(10, 26); g.closePath(); fs(g, PAPER, 1.6); },
@@ -252,30 +254,6 @@ const ICONS = {
 };
 
 // ---------------------------------------------------------------- the hill's own furniture, in pixels
-// a hollow-log pipe along a run of points
-function drawPipe(g, pts, r, lw, gold) {
-  const col = gold ? '#e8b83a' : '#a9743e';
-  g.lineJoin = 'round'; g.lineCap = 'butt';
-  const path = () => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); };
-  path(); g.strokeStyle = INK; g.lineWidth = r * 2 + lw * 2; g.stroke();
-  path(); g.strokeStyle = col; g.lineWidth = r * 2; g.stroke();
-  path(); g.strokeStyle = shade(col, 0.28); g.lineWidth = r * 0.5; g.save(); g.translate(-r * 0.45, -r * 0.2); g.stroke(); g.restore();
-  g.lineCap = 'round';
-}
-// the open end of a pipe, facing down
-function drawMouth(g, x, y, r, lw, gold) {
-  const col = gold ? '#e8b83a' : '#a9743e';
-  g.beginPath(); rrect(g, x - r * 1.22, y - r * 0.5, r * 2.44, r * 0.62, r * 0.2); fs(g, shade(col, 0.12), lw);
-  g.beginPath(); g.ellipse(x, y + r * 0.12, r * 0.95, r * 0.3, 0, 0, TAU); g.fillStyle = '#4a2f1c'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 0.8; g.stroke();
-}
-function drawHoop(g, x, y, r, lw, t, front) {
-  g.save(); g.translate(x, y);
-  g.beginPath(); if (front) g.ellipse(0, 0, r, r * 0.34, 0, 0, Math.PI); else g.ellipse(0, 0, r, r * 0.34, 0, Math.PI, TAU);
-  g.strokeStyle = INK; g.lineWidth = r * 0.2 + lw * 2; g.stroke(); g.strokeStyle = front ? '#ffd84a' : '#c8981a'; g.lineWidth = r * 0.2; g.stroke();
-  if (front) for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1, q = 0.5 + 0.5 * Math.sin(t * 5 + i * 2); g.beginPath(); g.arc(Math.cos(a) * r * 1.1, Math.sin(a) * r * 0.5, r * 0.07 * q, 0, TAU); g.fillStyle = '#fff3a8'; g.fill(); }
-  g.restore();
-}
-// a patch of nettles: nothing can be planted here
 function drawNettles(g, x, y, w, h, s, lw, rnd) {
   g.save(); g.beginPath(); rrect(g, x, y, w, h, s * 0.02); g.clip();
   g.fillStyle = 'rgba(46,96,40,.34)'; g.fillRect(x, y, w, h);
@@ -298,6 +276,20 @@ function brambleSprite(w, h, seed) {
     g.beginPath(); g.moveTo(x0, h * 1.05); g.bezierCurveTo(x0 + (r() - 0.5) * h, h * 0.3, x1 - h * 0.6, top - h * 0.2, x1, top + h * 0.2 + r() * h * 0.3);
     g.strokeStyle = INK; g.lineWidth = h * 0.085 + lw; g.stroke(); g.strokeStyle = pass ? '#6a8a3a' : '#4f6f2c'; g.lineWidth = h * 0.085; g.stroke();
     for (let k = 0; k < 3; k++) { const t = 0.3 + k * 0.25, px = x0 + (x1 - x0) * t + (r() - 0.5) * h * 0.2, py = h * (1.0 - t * 0.75) + (r() - 0.5) * h * 0.1; LW = lw * 0.7; leaf(g, px, py, r() * TAU, h * 0.2, h * 0.075, pass ? '#5a9a3a' : '#3f7a2a', lw * 0.6); if (r() < 0.35) { g.beginPath(); g.arc(px + h * 0.07, py - h * 0.03, h * 0.045, 0, TAU); g.fillStyle = r() < 0.5 ? '#5a2a5a' : '#b83a4a'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 0.5; g.stroke(); } }
+  }
+  return ART.spr[key] = c;
+}
+// a thorn thicket: dark canes with pale spikes, nothing like the leafy hedge
+function thornSprite(w, h, seed) {
+  const key = 'th|' + Math.round(w) + '|' + Math.round(h) + '|' + seed; if (ART.spr[key]) return ART.spr[key];
+  const c = newCanvas(w, h), g = c.getContext('2d'), r = mulberry32(seed + 3), u = Math.min(w, h * 1.4), lw = Math.max(1, u * 0.022); g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = 'rgba(46,22,40,.55)'; rrect(g, lw, lw, w - lw * 2, h - lw * 2, u * 0.12); g.fill();
+  const n = Math.max(5, Math.round(w * h / (u * u) * 9));
+  for (let i = 0; i < n; i++) {
+    const x0 = r() * w, y0 = r() * h, a = r() * TAU, L = u * (0.35 + r() * 0.4), x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L, mx = (x0 + x1) / 2 + (r() - 0.5) * L * 0.6, my = (y0 + y1) / 2 + (r() - 0.5) * L * 0.6;
+    g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); g.strokeStyle = INK; g.lineWidth = u * 0.06 + lw; g.stroke(); g.strokeStyle = i % 3 ? '#7a3a5a' : '#5a2a4a'; g.lineWidth = u * 0.06; g.stroke();
+    for (let k = 0; k < 4; k++) { const t = 0.15 + k * 0.22, q = 1 - t, px = q * q * x0 + 2 * q * t * mx + t * t * x1, py = q * q * y0 + 2 * q * t * my + t * t * y1, sa = a + (k % 2 ? 1 : -1) * (1.1 + r() * 0.5), sl = u * 0.09;
+      g.beginPath(); g.moveTo(px - Math.cos(a) * sl * 0.3, py - Math.sin(a) * sl * 0.3); g.lineTo(px + Math.cos(sa) * sl, py + Math.sin(sa) * sl); g.lineTo(px + Math.cos(a) * sl * 0.3, py + Math.sin(a) * sl * 0.3); g.closePath(); g.fillStyle = '#f6e7c0'; g.fill(); g.strokeStyle = INK; g.lineWidth = lw * 0.7; g.stroke(); }
   }
   return ART.spr[key] = c;
 }

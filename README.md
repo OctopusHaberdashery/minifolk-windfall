@@ -7,42 +7,53 @@
 *Build the hill. Send the fruit. Get lucky.* A cosy falling-fruit puzzle for iPhone, set in the same world as Minifolk
 Meadows and Minifolk Market Run.
 
-The hill is built one stretch at a time, and each stretch is a small puzzle the size of the screen. Fruit hangs at
-the top, baskets wait at the bottom, and you have a few planks, stakes and springcaps to get every kind into the
-basket with its picture on it. Place them, press **Go**, watch what happens, move something, press Go again. You never
-touch the fruit in flight.
+Each orchard is **one continuous fall**, from its tree at the top to its cooks at the bottom, and you build it a
+stretch at a time. Fruit hangs at the top, baskets wait at the foot of whatever you have built so far, and you have a
+few planks, stakes and springcaps to get every kind into the basket with its picture on it. Place them, press **Go**,
+watch what happens, move something, press Go again. You never touch the fruit in flight.
 
-A stretch that works **joins the hill** under the ones above it. From then on the Minifolk at the top keep shaking
-fruit loose, and it runs down everything you have built, stretch after stretch, paying coins at every basket. The
-longer the hill, the more baskets it passes, the deeper they are and the more they pay.
+Then the orchard grows. A new stretch is added underneath, the baskets move down to it, and **thorns grow up into the
+gap where a basket used to hang**. So the fruit has to leave the stretch above by a different gap, which means
+scrolling back up the hill and changing something you built before, and then it has to be got to the new baskets,
+which means building on at the bottom. Every stage after an orchard's first asks for both.
+
+Under each open gap in a hedge is a **moss chute**: the fruit lands on it, rolls to the deep moss at its mouth, sinks
+through and drops out from rest. Which gap the fruit came through decides where it starts the stretch below, and
+nothing else about its journey does, so a stretch you have got working stays working until you choose to change
+which gap feeds it.
+
+When an orchard works, the Minifolk at the top keep shaking fruit loose and it runs the whole fall, paying coins at
+every hedge it drops through and most of all at the cooks. When a batch is sold, the next orchard's tree shakes.
 
 What sorts the fruit is physics, and it is the real thing: an apple weighs 176 g and floats, a pear sinks, a walnut
 springs off stone where a tomato just sits down, a lantern berry weighs 9 g and goes wherever the wind does, and a
 melon is heavy enough to open a sprung trapdoor that an apple rolls straight across. Nothing is scripted. The same
-layout always does the same thing, so a stretch that worked once works for good.
+layout always does the same thing.
 
 There is no way to lose and no clock. A layout that fails costs nothing; the dotted line shows where the fruit went.
 
 ## The game
 
-- **Forty stretches in eight orchards.** Windfall Orchard teaches planks, Plum Lane brings a second fruit that needs
-  its own way down, and after that come springy walnuts, a windy ridge, melons and trapdoors, a millrace where apples
-  float and pears sink, pumpkins and coconuts, and the Harvest Fair with three kinds at once.
+- **Eight orchards of five stretches**, each orchard one scrolling level 8 m tall. Windfall Orchard teaches planks
+  and thorns, Plum Lane brings a second fruit that needs its own way down, and after that come springy walnuts, a
+  windy ridge, melons and trapdoors, a millrace where apples float and pears sink, pumpkins and coconuts, and the
+  Harvest Fair with three kinds at once.
+- **Scroll the hill** with a finger, or with the strip at the side. Every stretch keeps its own toolbox; the one on
+  show belongs to the stretch in the middle of the screen. **Go** starts the run from the highest thing you changed.
 - **Eight tools** on a 1 cm grid, turning in 5° steps: planks, moss and ice planks, stakes, springcaps, a see-saw,
-  a pinwheel and bellows. Drag them out of the toolbox, drag to move, pull the knob to turn, or nudge with the pad.
+  a pinwheel and bellows.
 - **Fixed machinery does the sorting, you do the routing.** Slatted ramps let small fruit through, trapdoors open
-  under heavy fruit, ponds float one kind and sink another, the wind carries the light ones. Nettle beds mark where
-  nothing can be planted.
-- **Three ribbons a stretch**: built, built with few tools, and its hidden **four-leaf clover** found on a run that
-  works. Every ribbon adds 2% to every coin, and you can go back and rebuild any stretch whenever you like.
+  under heavy fruit, ponds float one kind and sink another, the wind carries the light ones.
+- **Three ribbons a stretch**: built, few tools left standing on it, and its hidden **four-leaf clover** brushed on a
+  run that works. Every ribbon adds 2% to every coin.
 - **Luck** is a number that only ever goes up: +1 for each four-leaf clover and each charm from the Shed. It weights
-  three draws and nothing else: how often fruit comes off the tree golden (five times the coins), how often a batch is
-  sent down the **gilded pipe** at a fork (three times the coins, and a golden hoop), and what a **wish clover**
-  multiplies a fruit by when it brushes past. It never nudges a fruit in flight.
-- **Forks.** Some stretches have two ways in, a plain one and a gilded one, and one layout has to work for both.
+  three draws and nothing else: how often fruit comes off the tree golden (five times the coins), how often a cook
+  leaves a tip (three times the sale), and what a **wish clover** multiplies a fruit by when it brushes past. It
+  never nudges a fruit in flight.
 - **The Windfall Bell.** Clover rustles and cooks' sales fill it. When it is full, the next few batches are all golden.
 - **The Shed.** Coins buy quicker hands, riper fruit, better-paying cooks, charms, a bigger Windfall and a lantern.
-- **Hints.** For a few coins Pip shows where one piece goes. Every stretch has a worked answer behind it.
+- **Hints.** For a few coins Pip shows where one piece goes, or rings one that has to be taken away, starting with
+  what has to change higher up. Every stage has a worked answer behind it.
 - **It carries on without you.** Close the game and the hill keeps earning at half pace, for two hours or more.
 
 ## The physics
@@ -64,6 +75,8 @@ kilograms and seconds, and runs 480 fixed steps a second whatever the screen is 
   and stops.
 - **Water**: buoyancy from the submerged part of the sphere, added mass, drag, a surface current and a sloping bed.
 - **Wind and bellows** push on fruit through the same drag law, so they sort by mass on their own.
+- **Deep moss** at the mouth of a chute drags as the square of the speed, like a thick fluid: what arrives fast is
+  pulled up short, and everything leaves at the same crawl.
 
 It is checked against textbook answers, not against how it looks:
 
@@ -125,7 +138,8 @@ python3 -m http.server --directory web        # then open http://localhost:8000
 ```
 
 Add `?play` to skip the title and `?dev=8` to run eight times faster. For looking around there are `?solve=12` (starts a
-fresh hill with the first twelve stretches built, in place of the saved one), `?orch=3`, `?coins=5000` and `?build=7`.
+fresh hill with the first twelve stretches built, in place of the saved one), `?orch=3`, `?coins=5000`, `?build=7` and
+`?sheet=2` (a contact sheet of every stage of an orchard, each with its answer played).
 
 The installable web app is the same game bundled into one page, with a manifest, icons and a service worker:
 
@@ -150,19 +164,26 @@ web/js/main.js      boot and the frame loop
 ```
 
 ```
-node dev/phys-test.js                 the physics against textbook answers
-node dev/check.js                     every stretch: the chain of baskets and pipes, that it does not solve itself,
-                                      that its hint works and is not fiddly, that its four-leaf can be reached
-node dev/run-bot.js                   plays the whole game on paper, to see how long each orchard takes to afford
-node dev/work.js 3-2                  the workbench: finds the fewest-tool answer, a four-leaf spot and wish clovers
-node dev/solve.js 3-2                 searches for layouts that solve a stretch
-node dev/try.js 3-2 "[['plank',0.4,0.6,25]]"     plays one layout and says what happened
+node dev/phys-test.js       the physics against textbook answers
+node dev/check.js           every stage of every orchard (see below)
+node dev/work.js 3          the workbench: solves orchard 3 a stage at a time and places its clovers
+node dev/apply.js found.json    writes what the workbench found into levels.js
+node dev/run-bot.js         plays the whole game on paper, to see how long each orchard takes to afford
 ```
 
-A stretch is a few lines in `levels.js`: what drops where, which baskets take what, the fixed pieces, the toolbox,
-and the answer the hint shows. Three rules hold the hill together, and `dev/check.js` enforces them: what leaves a
-stretch by its baskets is what the next one's pipes bring in, pipes never cross, and the last stretch of an orchard
-sells everything to the cooks. An answer only counts if it still works when every piece is nudged a notch and the
-drop point is moved by a hair, so no stretch depends on a lucky decimal place.
+A stretch is a few lines in `levels.js`: which gaps in its hedge take what, the fixed pieces (thorns in the gaps
+above, chutes under the open ones, machinery), the toolbox, and the answer on record for the stage that ends there.
+`dev/check.js` holds every stage after an orchard's first to the two promises the game makes:
 
-Saves from version 0.1 are not carried over: the game is a different one, and it starts a new hill.
+- **Something higher up has to change.** Thorns close every gap that some kind of fruit had a basket under, so what
+  got it there before cannot be left as it was. That is checked as a matter of fact.
+- **Something new has to be added.** From every open chute, with nothing on the new stretch, some fruit goes astray;
+  and a search that may do anything it likes to the stretches above, with no tools on the new one, finds no dependable
+  way through (a fluke that stops working when the fruit starts a hair to one side does not count as a way).
+
+An answer only counts if it still works when the fruit is dropped a hair to one side, so no stage depends on a lucky
+decimal place. The checker also nudges every piece of an answer a notch each way and reports how many of the nudged
+copies still work; at the moment it marks five of the forty stages as fiddly on that score.
+
+Saves from version 0.2 keep their coins and everything bought in the Shed; the hill itself is replanted, because
+every orchard is a different puzzle now. Saves from version 0.1 are not carried over: the game is a different one, and it starts a new hill.

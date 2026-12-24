@@ -109,11 +109,13 @@ function physBuildGrid(W) {
 
 // ---------------------------------------------------------------- the air and the water
 // Fans and gusts: z = { type: 'jet', x, y, dx, dy, len, hw, u } blows from (x, y) along (dx, dy), fastest down the middle.
+// Wind: z = { type: 'wind', y0, y1, ux } blows across everything between two heights.
 // Water: z = { type: 'water', x0, x1, y0 (surface), y1 | yb0, yb1 (bed), ux (current), layer (how deep it runs), rho }
 const _air = [0, 0];
 function physAirAt(W, x, y) {
   let ux = W.windX, uy = W.windY;
   for (const z of W.zones) {
+    if (z.type === 'wind') { if (y >= z.y0 && y < z.y1) ux += z.ux; continue; }       // a steady breeze across one band of the hill
     if (z.type !== 'jet' || z.off) continue;
     const rx = x - z.x, ry = y - z.y, s = rx * z.dx + ry * z.dy; if (s <= 0 || s >= z.len) continue;
     const t = (ry * z.dx - rx * z.dy) / z.hw; if (t <= -1 || t >= 1) continue;
@@ -168,6 +170,11 @@ function physForces(W, b, h) {
     b.w /= 1 + h * (0.04 * rhoW * frac * r * r * r * r * r * Math.abs(b.w) + 2e-6) * b.iI;     // water stops a spin quickly
   }
   b.vx += 0.5 * h * fx / mEff; b.vy += 0.5 * h * fy / mEff;
+  // deep moss: a cushion that whatever sinks into it has to push through. It drags like a thick fluid, as the square
+  // of the speed, so what comes in fast is pulled up short and everything leaves at much the same crawl. Taken implicitly.
+  for (const z of W.zones) if (z.type === 'moss' && b.sx > z.x0 && b.sx < z.x1 && b.sy > z.y0 && b.sy < z.y1) {
+    const f = 1 / (1 + h * z.c * Math.sqrt(b.vx * b.vx + b.vy * b.vy)); b.vx *= f; b.vy *= f; b.w /= 1 + h * z.c * r * Math.abs(b.w); break;
+  }
   b.vx0 = vx0; b.vy0 = vy0; b.dvx = b.vx - vx0; b.dvy = b.vy - vy0;
 }
 

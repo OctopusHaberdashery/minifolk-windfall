@@ -2,7 +2,7 @@
 // Lengths are metres, densities kg/m^3. A stretch of the hill is a frame 1.2 m wide and 1.6 m tall; y runs down it.
 'use strict';
 
-const VERSION = '0.2';
+const VERSION = '0.3';
 // boughY: where a tree's bough crosses; dropY: where fruit hangs before it is let go; top..bot: where tools may stand;
 // rim: the top of the baskets; sink: a fruit below this has landed in whatever is under it.
 const BOARD = { w: 1.2, h: 1.6, boughY: 0.115, dropY: 0.165, top: 0.24, bot: 1.36, rim: 1.40, sink: 1.47 };
@@ -60,6 +60,16 @@ const stake = (x, y) => ({ t: 'stake', x, y });
 const capAt = (x, y) => ({ t: 'cap', x, y });
 const beam = (x1, y1, x2, y2, mat, r) => ({ t: 'beam', x1, y1, x2, y2, mat: mat || 'wood', r: r || 0.011 });
 const stone = (x1, y1, x2, y2, r) => beam(x1, y1, x2, y2, 'stone', r || 0.014);
+// a thorn thicket: whatever falls into it stays there
+const thorn = (x0, y0, x1, y1) => ({ t: 'thorn', x0, y0, x1, y1 });
+// thorns grown up under one of the gaps in the hedge above (0 is the leftmost): nothing gets down that way
+const plug = h => ({ t: 'plug', h });
+// A moss chute under gap h of the hedge above. Whatever drops through the gap lands on its ledge, rolls to the wall at
+// the low end and falls out from rest, close against that wall. dir 1: the way out is at the right-hand end. reach is
+// how far past the gap the ledge carries on, so the way out can be put where the stretch below wants it.
+const chute = (h, dir, reach) => ({ t: 'chute', h, dir: dir || 1, reach: reach || 0 });
+// the gaps in the hedge at the foot of a screen, unless it says otherwise
+const HOLES3 = [[0.06, 0.32], [0.47, 0.73], [0.88, 1.14]];
 // a beam given by where it starts, how long it is and which way it slopes (degrees, positive is down to the right)
 const ramp = (x, y, len, deg, mat, r) => beam(x, y, +(x + Math.cos(deg * DEG) * len).toFixed(4), +(y + Math.sin(deg * DEG) * len).toFixed(4), mat, r);
 function pegRows(y0, dy, rows, x0, dx, cols, skip) {
@@ -103,8 +113,7 @@ const RULES = {
   timeout: 30,            // seconds after the last drop before the Minifolk call it
   stallMult: 5,           // a cook's basket pays this many times a passing basket
   goldMult: 5,            // a golden fruit
-  luckyMult: 3,           // the lucky side of a fork
-  hoopMult: 8,            // the golden hoop on the lucky side, in fruit values
+  luckyMult: 3,           // a cook's tip: a sale that pays this many times over
   ribbonBonus: 0.02,      // every ribbon adds this to every coin
   bellBase: 8, bellPer: 24, // clover rustles and cook's sales to a Windfall: this many, and this many more for every stretch on the hill
   windfall: 4,            // golden batches in one
@@ -115,8 +124,8 @@ function depthPay(i) { return 1 + i * 0.15; }
 // Luck never touches the physics. It weights three kinds of draw:
 // the chance a fruit comes off a tree golden,
 function goldChance(luck) { return Math.min(0.4, 0.03 + 0.012 * luck); }
-// the chance a batch is sent down the lucky side of a fork,
-function forkChance(luck) { return Math.min(0.85, 0.3 + 0.025 * luck); }
+// the chance a cook is so pleased that the sale pays three times over,
+function tipChance(luck) { return Math.min(0.6, 0.08 + 0.02 * luck); }
 // and what a wish clover multiplies a fruit by when it brushes past. Luck leans the draw towards the big ones.
 function dipDraw(luck, u) { const t = Math.pow(u, 1 + luck / 10); return t > 0.5 ? 1 : t > 0.24 ? 2 : t > 0.09 ? 3 : t > 0.02 ? 5 : 10; }
 ;(typeof window !== 'undefined' ? window : globalThis).__stage = ((typeof window !== 'undefined' ? window : globalThis).__stage || []).concat('data.js loaded');
